@@ -14,14 +14,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"];
     images?: string[];
   }[] = [
-    { path: "", priority: 1, changeFrequency: "weekly", images: [absolute(about.avatar), absolute(about.image)] },
+    { path: "/", priority: 1, changeFrequency: "weekly", images: [absolute(about.avatar), absolute(about.image)] },
     { path: "/projects", priority: 0.9, changeFrequency: "weekly", images: projects.map((project) => absolute(project.image)) },
     { path: "/resume", priority: 0.8, changeFrequency: "monthly" },
     { path: "/contact", priority: 0.6, changeFrequency: "yearly" },
   ];
 
   return routes.map((route) => ({
-    url: `${siteConfig.url}${route.path}`,
+    // Same form as the canonical links ("https://baxtiyorov.dev/" for home).
+    url: absolute(route.path),
     lastModified: now,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
