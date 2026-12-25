@@ -321,10 +321,11 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
       geometry.translate(0, LID / 2, z);
       return geometry;
     };
+    // Seen from outside with the lid closed, so the slash leans the other way here.
     const mark = [
       [-0.75, 0.5], [-1.35, 0], [-1.35, 0], [-0.75, -0.5],
       [0.75, 0.5], [1.35, 0], [1.35, 0], [0.75, -0.5],
-      [0.2, 0.65], [-0.2, -0.65],
+      [-0.2, 0.65], [0.2, -0.65],
     ].flatMap(([x, y]) => [x * 0.6, y * 0.6 + LID / 2, -0.25]);
     shell.add(
       solid(upright(slab(shape(W, LID, 0.3), 0.08), -0.16), body, lines.lid),

@@ -19,7 +19,7 @@ A personal portfolio built with **Next.js (App Router)**, **TypeScript**, **thre
 - The home page is a list of **stops**, one `<section data-stop>` each: intro, up to six projects,
   skills, process, education, contact. Every stop has a colour (`src/lib/laptop/config.ts`) and a
   pose of the laptop (`POSES` in `src/lib/laptop/scene.ts`). To change how a section looks in 3D,
-  edit its pose.
+  edit its pose; size and position are fitted automatically, so the whole laptop is always visible.
 - The laptop is built from site content: up to 10 skills become keys, work steps become board
   modules, the last 6 schools and courses become battery cells. It adapts to whatever is saved in
   the admin panel; projects after the sixth appear on `/projects` only.

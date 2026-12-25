@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { animate, createTimeline, stagger, type JSAnimation } from "animejs";
 import { COLORS, HEADER_HEIGHT, SENT_EVENT, SMALL_SCREEN, type LaptopParts, type Stop, type StopKind } from "./config";
 import { NEUTRAL, buildLaptop, type Key } from "./model";
@@ -6,9 +7,13 @@ import { createScreen } from "./screen";
 
 /* ---------------------------------------------------------------- poses --- */
 
-/** Everything the scroll timeline animates. Offsets are in model units, angles in radians. */
+/**
+ * Everything the scroll timeline animates. Offsets are in model units, angles in
+ * radians. Position and size are not part of a pose: `frameStops` fits every pose
+ * into the free space of the current window.
+ */
 const REST = {
-  yaw: 0, pitch: 0.2, roll: 0, x: 0, y: 0, scale: 1,
+  yaw: 0, pitch: 0.2, roll: 0,
   /** Opening angle of the lid. */
   lid: 1.86,
   // How far each part is pulled out of the body.
@@ -24,20 +29,21 @@ type Pose = typeof REST;
 
 const POSES: Record<Exclude<StopKind, "project">, Pose> = {
   home: {
-    ...REST, yaw: -0.6, pitch: 0.46, roll: 0.05, y: -0.62, scale: 0.76, lid: 1.95,
+    ...REST, yaw: -0.6, pitch: 0.46, roll: 0.05, lid: 1.95,
     base: -1.8, battery: -1.25, board: -0.6, keys: 0.42, lift: 0.45, shell: 0.7,
     glowBattery: 1, glowBoard: 1, glowKeys: 1, tags: 1,
   },
-  skills: { ...REST, yaw: -0.2, pitch: 0.98, x: 0.15, y: -0.35, scale: 0.95, lid: 2.05, glowKeys: 1, glowPanel: 0 },
+  skills: { ...REST, yaw: -0.2, pitch: 0.92, lid: 1.62, glowKeys: 1, glowPanel: 0 },
+  // The closed upper half is lifted off to show what is inside.
   process: {
-    ...REST, yaw: 0.26, pitch: 0.86, x: 0.2, y: -0.3, scale: 1.02, lid: 2.1, topY: 1.15, topZ: -3.5,
+    ...REST, yaw: 0.26, pitch: 0.86, lid: 0.02, topY: 1.5, topZ: -3.3,
     board: 0.55, battery: -0.12, base: -0.5, glowBoard: 1, glowPanel: 0,
   },
   education: {
-    ...REST, yaw: -0.3, pitch: 0.62, x: 0.35, y: -1, lid: 2.1, topY: 2.3, topZ: -3.7,
+    ...REST, yaw: -0.3, pitch: 0.62, lid: 0.02, topY: 2.5, topZ: -2.9,
     board: -0.08, battery: 0.1, base: -0.35, glowBattery: 1, glowPanel: 0,
   },
-  contact: { ...REST, yaw: -0.46, pitch: 0.24, x: 0.35, y: -1.45, lid: 1.9 },
+  contact: { ...REST, yaw: -0.46, pitch: 0.24, lid: 1.9 },
 };
 const PROJECT_ANGLES = [[-0.42, 0.16], [0.36, 0.1], [-0.3, 0.24], [0.42, 0.12], [-0.36, 0.2], [0.3, 0.1]];
 
@@ -46,9 +52,17 @@ function poses(stops: Stop[]): Pose[] {
   return stops.map((stop) => {
     if (stop.kind !== "project") return POSES[stop.kind];
     const [yaw, pitch] = PROJECT_ANGLES[project++ % PROJECT_ANGLES.length];
-    return { ...REST, yaw, pitch, y: -1.45, scale: 1.12 };
+    return { ...REST, yaw, pitch };
   });
 }
+
+/** Where the laptop sits and how big it is, in world units. */
+type Placement = { x: number; y: number; scale: number };
+
+/** How far the pointer and the idle movement can turn the laptop; framing leaves room for it. */
+const SWAY = { yaw: 0.155, pitch: 0.05 };
+const FIELD_OF_VIEW = 24;
+const CAMERA_DISTANCE = 16.7;
 
 /* ---------------------------------------------------------------- scene --- */
 
@@ -75,7 +89,8 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100);
+  camera.position.z = CAMERA_DISTANCE;
   const keyLight = new THREE.DirectionalLight(0xffeedd, 2.4);
   keyLight.position.set(-5, 9, 7);
   const rimLight = new THREE.DirectionalLight(0xffc9a8, 1.8);
@@ -134,11 +149,16 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   );
 
   /* --- layout --- */
+  const loose: { o: number }[] = [...model.keys, ...model.modules, ...model.cells];
+  const corner = new THREE.Vector3();
   let width = 0;
   let height = 0;
   let small = false;
   let centers: number[] = [];
-  let pixelRatio = Math.min(devicePixelRatio, 2);
+  /** Lowered on slow devices, see watchSpeed. */
+  let quality = 1;
+  let placements: Placement[] = stops.map(() => ({ x: 0, y: 0, scale: 1 }));
+  const pixelRatio = () => Math.max(1, Math.min(devicePixelRatio, 2) * quality);
 
   function measure() {
     const rect = stage.getBoundingClientRect();
@@ -146,7 +166,7 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     height = rect.height;
     if (!width || !height) return;
     small = innerWidth <= SMALL_SCREEN;
-    renderer.setPixelRatio(pixelRatio);
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(width, height, false);
 
     // Tall sections (the contact form) count from their first screenful.
@@ -156,20 +176,91 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
       return section.getBoundingClientRect().top + scrollY + (i === count - 1 ? Math.min(half, view / 2) : half);
     });
 
-    // Fit the laptop into the free area: right two thirds on desktop, the whole stage on phones.
-    const slope = Math.tan((camera.fov * Math.PI) / 360);
-    const aspect = (small ? width : width * 0.66) / height;
-    camera.position.z = Math.max((small ? 5.9 : 7.1) / 2 / slope, (small ? 7.4 : 8.7) / 2 / (slope * aspect));
     camera.aspect = width / height;
+    // On wide screens the optical axis goes through the area beside the text.
     if (small) camera.clearViewOffset();
     else camera.setViewOffset(width, height, -width * 0.165, 0, width, height);
     camera.updateProjectionMatrix();
+    placements = frameStops();
   }
-  const resize = new ResizeObserver(measure);
-  resize.observe(document.body);
-  resize.observe(stage);
-  addEventListener("resize", measure, listen);
-  measure();
+
+  /** The part of the stage the laptop may use at a stop, in pixels. */
+  function freeArea(index: number) {
+    if (small) return { left: 14, right: width - 14, top: 14, bottom: height - 14 };
+    const text = sections[index].firstElementChild!.getBoundingClientRect();
+    // Leader labels on the first screen need room on both sides.
+    const labels = stops[index].kind === "home" && innerWidth > 1080;
+    const area = {
+      left: text.right - stage.getBoundingClientRect().left + (labels ? 124 : 36),
+      right: width - (labels ? 178 : 76),
+      top: HEADER_HEIGHT + 14,
+      bottom: height - 28,
+    };
+    // Don't let the laptop fill the window edge to edge on large monitors.
+    const spare = Math.max(0, (area.bottom - area.top) * 0.08);
+    return { ...area, top: area.top + spare / 2, bottom: area.bottom - spare / 2 };
+  }
+
+  /**
+   * Finds, for every stop, the largest placement that keeps the whole laptop
+   * inside the free area, whichever way the pointer turns it.
+   */
+  function frameStops(): Placement[] {
+    const saved = { pose: { ...pose }, parts: loose.map((item) => item.o) };
+    const pixelsPerUnit = height / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360) * CAMERA_DISTANCE);
+    camera.updateMatrixWorld();
+
+    const result = stops.map((stop, i): Placement => {
+      Object.assign(pose, path[i]);
+      model.keys.forEach((key) => (key.o = Number(stop.kind === "skills")));
+      model.modules.forEach((chip) => (chip.o = Number(stop.kind === "process")));
+      model.cells.forEach((cell) => (cell.o = Number(stop.kind === "education")));
+      arrangeParts(1, 0);
+      const points = outline(model.root);
+      const area = freeArea(i);
+      const place = { x: 0, y: 0, scale: 1 };
+
+      // Perspective makes this slightly non-linear, so close in on it in a few steps.
+      for (let step = 0; step < 5; step++) {
+        const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+        for (const yaw of [-SWAY.yaw, 0, SWAY.yaw])
+          for (const pitch of [-SWAY.pitch, SWAY.pitch]) {
+            turn.rotation.y = pose.yaw + yaw;
+            tilt.rotation.set(pose.pitch + pitch, 0, pose.roll);
+            tilt.position.set(place.x, place.y, 0);
+            tilt.scale.setScalar(place.scale);
+            tilt.updateMatrixWorld(true);
+            for (const point of points) {
+              corner.copy(point).applyMatrix4(turn.matrixWorld).project(camera);
+              const x = ((corner.x + 1) / 2) * width;
+              const y = ((1 - corner.y) / 2) * height;
+              box.left = Math.min(box.left, x);
+              box.right = Math.max(box.right, x);
+              box.top = Math.min(box.top, y);
+              box.bottom = Math.max(box.bottom, y);
+            }
+          }
+        const zoom = Math.min(
+          (area.right - area.left) / (box.right - box.left),
+          (area.bottom - area.top) / (box.bottom - box.top),
+        );
+        // Scaling happens around the model's origin, so its distance to the box centre scales too.
+        const origin = corner.set(place.x, place.y, 0).project(camera);
+        const originX = ((origin.x + 1) / 2) * width;
+        const originY = ((1 - origin.y) / 2) * height;
+        const centerX = originX + ((box.left + box.right) / 2 - originX) * zoom;
+        const centerY = originY + ((box.top + box.bottom) / 2 - originY) * zoom;
+        place.scale *= zoom;
+        place.x += ((area.left + area.right) / 2 - centerX) / pixelsPerUnit;
+        place.y -= ((area.top + area.bottom) / 2 - centerY) / pixelsPerUnit;
+      }
+      return place;
+    });
+
+    Object.assign(pose, saved.pose);
+    loose.forEach((item, i) => (item.o = saved.parts[i]));
+    return result;
+  }
 
   /** Scroll position as a fractional stop index; the laptop rests around each section's centre. */
   function scrollPosition() {
@@ -234,6 +325,11 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   const tint = (material: { color: THREE.Color }, color: THREE.Color, weight: number) =>
     material.color.copy(NEUTRAL).multiplyScalar(0.75).lerp(color, weight);
 
+  const resize = new ResizeObserver(measure);
+  resize.observe(document.body);
+  resize.observe(stage);
+  addEventListener("resize", measure, listen);
+  measure();
   let position = scrollPosition();
   let time = 0;
   let previous = 0;
@@ -243,10 +339,8 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   let visible = true;
   const slow = { frames: 0, total: 0 };
 
-  function applyPose(dt: number) {
-    const spread = intro.v;
-    const float = (phase: number) => Math.sin(time * 1.1 + phase) * 0.045 * pose.tags;
-
+  /** Turns the whole laptop and moves it to the place found by frameStops. */
+  function aim(dt: number) {
     pointer.x += (pointer.targetX - pointer.x) * 0.06;
     pointer.y += (pointer.targetY - pointer.y) * 0.06;
     if (!pointer.down) {
@@ -255,10 +349,22 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     }
     const look = still ? 0 : 1;
     turn.rotation.y = pose.yaw + look * (pointer.x * 0.12 + Math.sin(time * 0.45) * 0.035) + pointer.spin;
-    tilt.rotation.x = pose.pitch + look * pointer.y * 0.05 + pointer.lean;
+    tilt.rotation.x = pose.pitch + look * pointer.y * SWAY.pitch + pointer.lean;
     tilt.rotation.z = pose.roll;
-    tilt.position.set(small ? 0 : pose.x, pose.y * (small ? 0.86 : 1) + Math.sin(time * 0.9) * 0.05, 0);
-    tilt.scale.setScalar(pose.scale * (small ? 0.84 : 1));
+
+    const i = Math.min(count - 1, Math.floor(position));
+    const from = placements[i];
+    const to = placements[Math.min(count - 1, i + 1)];
+    const t = position - i;
+    const eased = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
+    const mix = (a: number, b: number) => a + (b - a) * eased;
+    tilt.position.set(mix(from.x, to.x), mix(from.y, to.y) + Math.sin(time * 0.9) * 0.05, 0);
+    tilt.scale.setScalar(mix(from.scale, to.scale));
+  }
+
+  /** Puts every part where the current pose wants it. `spread` 0 = assembled, 1 = as posed. */
+  function arrangeParts(spread: number, time: number) {
+    const float = (phase: number) => Math.sin(time * 1.1 + phase) * 0.045 * pose.tags;
 
     model.base.position.y = pose.base * spread;
     model.battery.position.y = 0.12 + pose.battery * spread + float(1);
@@ -308,7 +414,7 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     // On the first screen the display already wears the colour of the section it leads to.
     tint(lines.panel, firstProject > 0 && position < 1 ? colors[firstProject] : accent, pose.glowPanel);
     model.lamp.color.copy(accent);
-    model.lamp.intensity = 2 + 8 * pose.glowPanel;
+    model.lamp.intensity = 10 * pose.glowPanel;
     glow.material.color.copy(accent);
     glow.material.opacity = 0.17 + 0.05 * Math.sin(time);
   }
@@ -325,12 +431,12 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
 
   /** Steps the resolution down when the device can't keep up (measured over 45 frames). */
   function watchSpeed(raw: number) {
-    if (raw > 0.25 || pixelRatio <= 1) return;
+    if (raw > 0.25 || pixelRatio() <= 1) return;
     slow.frames++;
     slow.total += raw;
     if (slow.frames < 45) return;
     if (slow.total / slow.frames > 1 / 40) {
-      pixelRatio = Math.max(1, pixelRatio * 0.75);
+      quality *= 0.75;
       measure();
     }
     slow.frames = slow.total = 0;
@@ -357,7 +463,8 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
       ruler.forEach((link, i) => link.toggleAttribute("data-current", i === nearest));
     }
 
-    applyPose(dt);
+    aim(dt);
+    arrangeParts(intro.v, time);
     applyColors();
     screenAge += dt;
     if (screenAge > 1 / 40) {
@@ -391,6 +498,25 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     });
     renderer.dispose();
   };
+}
+
+/** Corners of every part's bounding box, relative to `root`. */
+function outline(root: THREE.Object3D): THREE.Vector3[] {
+  const points: THREE.Vector3[] = [];
+  const toRoot = new THREE.Matrix4();
+  root.updateMatrixWorld(true);
+  const inverse = root.matrixWorld.clone().invert();
+  root.traverse((part) => {
+    // Outlines (LineSegments2) follow the solids they belong to.
+    if (!(part instanceof THREE.Mesh) || part instanceof LineSegments2) return;
+    if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+    const { min, max } = part.geometry.boundingBox!;
+    toRoot.multiplyMatrices(inverse, part.matrixWorld);
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) points.push(new THREE.Vector3(x, y, z).applyMatrix4(toRoot));
+  });
+  return points;
 }
 
 /** Soft light behind the laptop, tinted with the current section's colour. */

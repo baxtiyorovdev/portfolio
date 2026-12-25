@@ -445,9 +445,9 @@ html:has(.site) {
 
   /* --- Text pages --- */
   .page {
+    /* Left-aligned with the logo on any monitor. */
     width: 100%;
-    max-width: 1360px;
-    margin: 0 auto;
+    max-width: 1900px;
     padding: calc(var(--header) + clamp(32px, 6vw, 80px)) var(--gutter) clamp(56px, 8vw, 110px);
   }
   .page > h1 {
@@ -494,6 +494,11 @@ html:has(.site) {
     margin-top: auto;
     border: 0;
     padding-top: 14px;
+  }
+  @media (min-width: 1500px) {
+    .works {
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+    }
   }
   .window {
     display: block;
