@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { RiErrorWarningFill, RiLoginBoxLine } from "react-icons/ri";
 import { login, type LoginState } from "@/app/admin/actions";
-import { PrimaryButton } from "@/components/bento/Primitives";
+import { PrimaryButton } from "./PrimaryButton";
 import { Field, TextInput } from "./fields";
 
 export function LoginForm() {

@@ -1,27 +1,30 @@
 # Baxtiyorov Shaxriyor — Portfolio
 
-A bento-grid personal portfolio built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS v4** and **GSAP**, implemented from the [Bento Grid Portfolio](https://www.figma.com/design/Qwd0sttv5MT6i4CavVwX7e/Bento-Grid-Portfolio--Community-) Figma design: a dark, violet-accented one-screen dashboard on desktop that re-flows into a stacked bento on tablet and mobile. Includes an admin panel (`/admin`) for editing content and viewing visit statistics.
+A personal portfolio built with **Next.js (App Router)**, **TypeScript**, **three.js** and **anime.js**. One line-drawn 3D laptop stays on screen while you scroll: it comes apart into the sections of the site, shows each project on its display, floats the skills up as keycaps, exposes the board for the work process and the battery for education. Includes an admin panel (`/admin`) for editing content and viewing visit statistics.
 
 **Contents:** [Tech stack](#tech-stack) · [Local development](#local-development) · [Deploy from scratch](#deploy-from-scratch-vercel) · [Environment variables](#environment-variables) · [Updating](#updating-the-site) · [Troubleshooting](#troubleshooting) · [Admin panel](#admin-panel-admin) · [SEO](#seo) · [Project structure](#project-structure)
 
 ## Tech stack
 
 - **Next.js 15** (App Router, React 19, RSC + client islands)
-- **Tailwind CSS v4** (CSS-first `@theme` tokens taken from the Figma colour sheet)
-- **GSAP** (`useGSAP`, ScrollTrigger, Flip) — card reveals, rolling counters, role ticker,
-  marquees, project filter transitions, modal timeline, loading screens
+- **three.js** — the laptop, modelled in code (no 3D files); loaded after the page is interactive
+- **anime.js** — the scroll-driven timeline and one-off animations
+- **CSS** — public pages in `src/app/(site)/site.css`; **Tailwind CSS v4** in the admin panel
 - **Postgres** (Neon) via **Drizzle ORM** — editable content and visit analytics
 - **Vercel Blob** — image uploads from the admin panel
-- **next/font** (Manrope) and **next/image**; icons from `react-icons` (Remix + Simple Icons)
+- **next/font** (Barlow, JetBrains Mono; Manrope in the admin panel) and **next/image**; icons from `react-icons` (admin panel)
 
 ## Design notes
 
-- On screens ≥ 1440px the home grid renders at the exact Figma frame size (1512×784) and is
-  scaled to fit the viewport via `--bento-scale` (set before first paint in `layout.tsx`),
-  like Figma's prototype view. Below that, `.bento` in `globals.css` switches to 3-, 2- and
-  1-column grid-area layouts.
-- The Figma "Testimonials" and "Clients" cards are adapted into an education **Journey** feed
-  and a **Toolbox** logo wall, since there is no testimonial or client data yet.
+- The home page is a list of **stops**, one `<section data-stop>` each: intro, up to six projects,
+  skills, process, education, contact. Every stop has a colour (`src/lib/laptop/config.ts`) and a
+  pose of the laptop (`POSES` in `src/lib/laptop/scene.ts`). To change how a section looks in 3D,
+  edit its pose.
+- The laptop is built from site content: up to 10 skills become keys, work steps become board
+  modules, the last 6 schools and courses become battery cells. It adapts to whatever is saved in
+  the admin panel; projects after the sixth appear on `/projects` only.
+- Text is server-rendered HTML. Without WebGL or JavaScript the pages stay complete.
+- Up to 820px wide the laptop sits above the text instead of beside it.
 
 ---
 
@@ -224,7 +227,7 @@ Changing `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` signs every admin session ou
 
 ## Admin panel (`/admin`)
 
-Edit all site content (profile, projects with image uploads, resume, home cards) and see
+Edit all site content (profile, projects with image uploads, resume, home page) and see
 visit statistics — views, visitors, countries, regions/cities, pages, referrers, devices.
 
 - Content is one JSON document in `site_content`, validated with zod on every save
@@ -245,7 +248,7 @@ the `<title>`, meta description, Open Graph profile tags, sitemap and JSON-LD (`
 are static files (`src/app/opengraph-image.png`, `twitter-image.png`, `icon.png`,
 `apple-icon.png`) — replace them if the name or logo changes. Don't generate them from files
 in `public/` at runtime: Vercel's server functions can't read `public/`.
-Search engines and Lighthouse get the page without the preloader or entrance animations.
+All text is in the server-rendered HTML; the 3D scene only adds the picture.
 
 Off-site steps that matter most for ranking on "Baxtiyorov Shaxriyor" / "baxtiyorovdev":
 
@@ -265,20 +268,18 @@ src/
   app/                 # routes: / · /projects · /resume · /contact · 404 · api/contact · api/track
     admin/             # login, (panel)/ stats · profile · projects · resume · home, server actions
     api/admin/upload/  # Vercel Blob upload tokens / presigned URLs
-    layout.tsx         # metadata, font, boot script (js flag + --bento-scale + preloader)
-    page.tsx           # the home bento grid
-    globals.css        # design tokens, @theme, responsive .bento grid areas
+    (site)/            # public pages, their layout and site.css
+    layout.tsx         # metadata, JSON-LD, analytics beacon
+    globals.css        # Tailwind + admin design tokens
   components/
-    admin/             # admin forms, dashboard, chart
-    bento/             # BentoCard, CardHeader, primitives, Marquee, Odometer, RoleCycler, RevealGroup
-    home/              # one component per home card (Profile, Stats, Stacks, Journey, …)
-    layout/            # PageShell (sub-page frame, header, footer), SiteNav, SiteChrome
-    loading/           # GSAP preloader, route loader, shimmer skeleton
-    projects/          # ProjectsView (filter + Flip), ProjectCard, ProjectModal
-    analytics/ · resume/ · contact/ · seo/
+    laptop/            # LaptopStage: the pinned canvas, leader lines and section ruler
+    site/              # header, footer, lists shared by the home page and the resume
+    projects/          # gallery with filter and project dialog
+    admin/ · analytics/ · contact/ · seo/
   data/portfolioData.ts  # default content (used until the first admin save)
   db/                  # Drizzle schema + Postgres client
-  lib/                 # content loading, auth, analytics, site config, gsap, helpers
+  lib/                 # content loading, auth, analytics, site config, helpers
+    laptop/            # three.js: config, model (geometry), screen (display), scene (scroll, loop)
   middleware.ts        # protects /admin and /api/admin
   types/
 drizzle.config.ts      # used by npm run db:push / db:studio
@@ -288,7 +289,7 @@ Static images live in `public/`; uploaded ones in Vercel Blob.
 
 ## Accessibility & performance
 
-- Honors `prefers-reduced-motion`: every GSAP animation is gated by `gsap.matchMedia()`,
-  and marquees turn into scrollable strips.
-- Focus-trapped modal, keyboard nav, semantic landmarks, AA-minded contrast.
-- `next/image` + `next/font`, transform/opacity-only animation, on-demand modal.
+- Honors `prefers-reduced-motion`: no intro, no idle movement, no smooth scrolling.
+- The scene stops rendering when it is off screen and lowers its resolution on slow devices.
+- Native `<dialog>` for projects, keyboard navigation, semantic landmarks, AA-minded contrast.
+- `next/image` + `next/font`; three.js is a separate chunk that never blocks the text.

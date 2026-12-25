@@ -11,7 +11,7 @@ export default async function ResumeAdminPage() {
     <>
       <AdminHeader
         title="Резюме"
-        description="Навыки, образование и курсы — страница /resume и карточка «Journey»."
+        description="Навыки, образование и курсы — страница /resume, клавиши и батарея 3D-ноутбука на главной."
         source={source}
         updatedAt={updatedAt}
       />

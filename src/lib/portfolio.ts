@@ -24,16 +24,11 @@ export function getProjectGallery(project: Project): string[] {
     : [project.image];
 }
 
-/** Maps a qualitative skill level to a meter percentage. */
-export function skillLevelToPercent(level: string): number {
-  switch (level) {
-    case "Advanced":
-      return 92;
-    case "Intermediate":
-      return 72;
-    default:
-      return 45;
-  }
+/** Skill names grouped by level, keeping the order in which the levels first appear. */
+export function getSkillsByLevel(resume: Resume): { level: string; names: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const { name, level } of resume.skills) groups.set(level, [...(groups.get(level) ?? []), name]);
+  return [...groups].map(([level, names]) => ({ level, names }));
 }
 
 /** Merged, ordered education list (general schooling + developer courses). */
@@ -44,9 +39,27 @@ export function getEducationTimeline(resume: Resume) {
   ];
 }
 
-export type TimelineItem = ReturnType<typeof getEducationTimeline>[number];
+/** Education for display, oldest first: "26 School, Qashqadaryo" becomes a title and a place. */
+export function getEducationHistory(resume: Resume) {
+  const years = (period: string) => {
+    const [start = 0, end = Infinity] = (period.match(/\d{4}/g) ?? []).map(Number);
+    return { start, end };
+  };
+  return getEducationTimeline(resume)
+    .map(({ id, kind, place, period, degree }) => {
+      const comma = place.lastIndexOf(",");
+      return {
+        key: `${kind}-${id}`,
+        title: comma > 0 ? place.slice(0, comma).trim() : place,
+        detail: [comma > 0 && place.slice(comma + 1).trim(), degree].filter(Boolean).join(", "),
+        period: period.replace(/\s*[-–]\s*/, "–").replace(/present/i, "now"),
+        ...years(period),
+      };
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+}
 
-/** Headline numbers for the rolling counters — all derived from real data. */
+/** Headline numbers, all derived from real data. */
 export function getStats(data: PortfolioData) {
   return {
     projects: data.projects.length,
@@ -70,15 +83,6 @@ export function getAllTechnologies(data: PortfolioData): string[] {
     if (!seen.has(key)) seen.set(key, name);
   }
   return [...seen.values()];
-}
-
-/** Short name of the latest developer course provider (e.g. "Open Web Academy"). */
-export function getLatestSchool(resume: Resume): string {
-  return (
-    resume.developer_education.at(-1)?.place.split(",").at(-1)?.trim() ??
-    resume.education.at(-1)?.place ??
-    ""
-  );
 }
 
 export const phoneHref = (about: About) => `tel:${about.social.phone.replace(/[^\d+]/g, "")}`;

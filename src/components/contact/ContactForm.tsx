@@ -1,15 +1,9 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { RiCheckboxCircleFill, RiErrorWarningFill, RiSendPlaneFill } from "react-icons/ri";
-import { PrimaryButton } from "@/components/bento/Primitives";
-import { cn } from "@/lib/utils";
+import { SENT_EVENT } from "@/lib/laptop/config";
 
 type Status = "idle" | "sending" | "success" | "error";
-
-const labelClass = "text-[13px] font-medium text-muted";
-const fieldClass =
-  "w-full rounded-tile border border-line bg-surface px-4 text-sm font-medium text-fg placeholder:text-[#5f5f5f] outline-none transition-colors duration-200 hover:border-line-strong focus:border-primary focus:ring-2 focus:ring-primary/30";
 
 const initialForm = { name: "", email: "", message: "", website: "" };
 
@@ -41,6 +35,7 @@ export function ContactForm() {
 
       setStatus("success");
       setForm(initialForm);
+      window.dispatchEvent(new Event(SENT_EVENT));
     } catch (caught) {
       setStatus("error");
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
@@ -50,49 +45,29 @@ export function ContactForm() {
   const sending = status === "sending";
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 p-5 sm:p-6" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-2">
-          <span className={labelClass}>Full name</span>
-          <input
-            name="name"
-            autoComplete="name"
-            placeholder="Your name"
-            required
-            value={form.name}
-            onChange={update}
-            className={cn(fieldClass, "h-12")}
-          />
-        </label>
-        <label className="flex flex-col gap-2">
-          <span className={labelClass}>Email address</span>
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            required
-            value={form.email}
-            onChange={update}
-            className={cn(fieldClass, "h-12")}
-          />
-        </label>
-      </div>
-
-      <label className="flex flex-col gap-2">
-        <span className={labelClass}>Your message</span>
-        <textarea
-          name="message"
-          rows={7}
-          placeholder="Tell me about your project, timeline and goals…"
+    <form onSubmit={onSubmit} className="form">
+      <label>
+        Full name
+        <input name="name" autoComplete="name" required maxLength={120} value={form.name} onChange={update} />
+      </label>
+      <label>
+        Email address
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
           required
-          value={form.message}
+          maxLength={200}
+          value={form.email}
           onChange={update}
-          className={cn(fieldClass, "resize-none py-3 leading-relaxed")}
         />
       </label>
+      <label>
+        Your message
+        <textarea name="message" rows={3} required maxLength={4000} value={form.message} onChange={update} />
+      </label>
 
-      {/* Honeypot — hidden from humans, catches bots. */}
+      {/* Honeypot: hidden from people, catches bots. */}
       <input
         type="text"
         name="website"
@@ -101,37 +76,16 @@ export function ContactForm() {
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        className="absolute left-[-9999px] h-0 w-0 opacity-0"
+        className="trap"
       />
 
-      <div className="flex flex-wrap items-center gap-4 pt-1">
-        <PrimaryButton type="submit" disabled={sending}>
-          {sending ? (
-            <>
-              <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-              Sending…
-            </>
-          ) : (
-            <>
-              <RiSendPlaneFill aria-hidden className="size-4" />
-              Send message
-            </>
-          )}
-        </PrimaryButton>
-
-        <p role="status" aria-live="polite" className="text-sm font-medium">
-          {status === "success" && (
-            <span className="flex animate-[fade-up_0.4s_ease-out] items-center gap-2 text-[#34c759]">
-              <RiCheckboxCircleFill aria-hidden /> Message sent — I&apos;ll get back to you soon.
-            </span>
-          )}
-          {status === "error" && (
-            <span className="flex animate-[fade-up_0.4s_ease-out] items-center gap-2 text-[#ff6b6b]">
-              <RiErrorWarningFill aria-hidden /> {error}
-            </span>
-          )}
-        </p>
-      </div>
+      <button type="submit" className="btn solid" disabled={sending}>
+        {sending ? "Sending…" : "Send message"}
+      </button>
+      <p role="status" className="note">
+        {status === "success" && "Message sent. I’ll get back to you soon."}
+        {status === "error" && <span className="bad">{error}</span>}
+      </p>
     </form>
   );
 }

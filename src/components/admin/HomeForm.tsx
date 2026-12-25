@@ -58,7 +58,7 @@ export function HomeForm({ initial, skillNames }: { initial: HomeContent; skillN
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel icon={RiStackFill} title="Карточка «My Stacks»" description="До 4 технологий со ссылками на их сайты.">
+      <Panel icon={RiStackFill} title="Основной стек" description="До 4 технологий под кнопками на первом экране.">
         <Field as="group" label="Технологии" hint="Подсказки берутся из навыков в резюме">
           <TagInput
             value={home.featuredStack}
@@ -69,7 +69,7 @@ export function HomeForm({ initial, skillNames }: { initial: HomeContent; skillN
         </Field>
       </Panel>
 
-      <Panel icon={RiLayoutGridFill} title="Услуги" description="Две бегущие строки в карточке «Solutions Suite».">
+      <Panel icon={RiLayoutGridFill} title="Услуги" description="Список под навыками на главной и в резюме.">
         <ul className="grid gap-2 lg:grid-cols-2">
           {home.services.map((service, index) => (
             <li key={index} className="flex flex-wrap items-center gap-2 rounded-tile border border-line bg-tile p-2">
@@ -105,7 +105,7 @@ export function HomeForm({ initial, skillNames }: { initial: HomeContent; skillN
         )}
       </Panel>
 
-      <Panel icon={RiSparkling2Fill} title="Этапы работы" description="Карточка «Workflow Highlights»; описание видно во всплывающей подсказке.">
+      <Panel icon={RiSparkling2Fill} title="Этапы работы" description="Раздел «How I work»: каждый этап становится чипом на плате ноутбука, поэтому названия лучше короткие.">
         <ul className="flex flex-col gap-2">
           {home.workflow.map((step, index) => (
             <li key={index} className="flex flex-col gap-2 rounded-tile border border-line bg-tile p-2 lg:flex-row lg:items-center">

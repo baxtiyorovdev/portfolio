@@ -1,9 +1,8 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Design tokens — "Bento Grid" (dark, violet accent)
-   Values come straight from the Figma colour sheet; `faint` is nudged up from
-   #757575 so 12px secondary copy clears WCAG AA on the #141414 surfaces.
+   Tailwind entry point and the design tokens of the admin panel (/admin).
+   The public site has its own stylesheet: src/app/(site)/site.css.
 --------------------------------------------------------------------------- */
 @theme {
   --color-canvas: #050505;
@@ -28,9 +27,6 @@
 
   --radius-card: 20px;
   --radius-tile: 12px;
-
-  /* The full five-column Figma grid needs ~1440px to breathe. */
-  --breakpoint-wide: 90rem;
 }
 
 @layer base {
@@ -57,118 +53,6 @@
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
-
-  /* Hidden until GSAP reveals it — only when JS is running (see layout). */
-  html.js [data-reveal] {
-    visibility: hidden;
-  }
-}
-
-@layer components {
-  /* The 5×5 desktop grid, sized from the Figma frame (columns 344/463/225/107/226,
-     rows 112/107/126/88/243). Smaller breakpoints re-flow via named areas. */
-  .bento {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "profile"
-      "stats"
-      "stacks"
-      "projects"
-      "services"
-      "toolbox"
-      "journey"
-      "process"
-      "social"
-      "cta";
-  }
-
-  @media (width >= 48rem) {
-    .bento {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-areas:
-        "profile  profile"
-        "stats    stats"
-        "stacks   projects"
-        "services toolbox"
-        "journey  process"
-        "social   cta";
-    }
-  }
-
-  @media (width >= 64rem) {
-    .bento {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-areas:
-        "stats    stats    stacks"
-        "profile  profile  stacks"
-        "profile  profile  projects"
-        "services toolbox  toolbox"
-        "journey  process  social"
-        "cta      cta      cta";
-    }
-  }
-
-  @media (width >= 90rem) {
-    .bento {
-      height: 100%;
-      grid-template-columns: 344fr 463fr 225fr 107fr 226fr;
-      grid-template-rows: 112fr 107fr 126fr 88fr 243fr;
-      grid-template-areas:
-        "stacks   stats    journey journey process"
-        "stacks   profile  journey journey process"
-        "projects profile  journey journey process"
-        "projects profile  social  cta     cta"
-        "services toolbox  social  cta     cta";
-    }
-  }
-
-  /* Miniature of the wide grid, used by the loading screens. */
-  .bento-mini {
-    display: grid;
-    gap: 4px;
-    aspect-ratio: 1413 / 724;
-    grid-template-columns: 344fr 463fr 225fr 107fr 226fr;
-    grid-template-rows: 112fr 107fr 126fr 88fr 243fr;
-    grid-template-areas:
-      "stacks   stats    journey journey process"
-      "stacks   profile  journey journey process"
-      "projects profile  journey journey process"
-      "projects profile  social  cta     cta"
-      "services toolbox  social  cta     cta";
-  }
-
-  /* First-visit preloader: only shown when the boot script opts in. */
-  .preloader {
-    display: none;
-  }
-  html.js.preloading .preloader {
-    display: flex;
-  }
-  html.preloading {
-    overflow: hidden;
-  }
-  /* Start hidden so the grid doesn't flash fully assembled before hydration. */
-  html.preloading .preloader :is([data-tile], [data-line]) {
-    visibility: hidden;
-  }
-
-  /* Soft edge fades used by the marquees and the scrolling journey list. */
-  .fade-x {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
-  }
-
-  .fade-y {
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 72%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 72%, transparent);
-  }
-}
-
-@keyframes pulse-dot {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(52 199 89 / 0.55); }
-  70% { box-shadow: 0 0 0 6px rgb(52 199 89 / 0); }
 }
 
 @keyframes fade-up {

@@ -130,7 +130,7 @@ export function ResumeForm({ initial }: { initial: Resume }) {
         />
       </Panel>
 
-      <Panel icon={RiBookOpenFill} title="Курсы разработки" description="Показываются отдельной иконкой в таймлайне.">
+      <Panel icon={RiBookOpenFill} title="Курсы разработки" description="Показываются в общем списке «Education» по годам.">
         <EducationList
           items={resume.developer_education}
           onChange={(developer_education) => set({ developer_education })}

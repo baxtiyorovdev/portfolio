@@ -1,7 +1,7 @@
 "use client";
 
 import { RiCheckboxCircleFill, RiErrorWarningFill, RiSave3Fill } from "react-icons/ri";
-import { PrimaryButton } from "@/components/bento/Primitives";
+import { PrimaryButton } from "./PrimaryButton";
 import type { SaveStatus } from "./useSectionForm";
 
 const timeFormat = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });

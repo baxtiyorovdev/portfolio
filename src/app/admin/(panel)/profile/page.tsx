@@ -11,7 +11,7 @@ export default async function ProfilePage() {
     <>
       <AdminHeader
         title="Профиль"
-        description="Карточка профиля на главной, резюме, контакты и соцсети."
+        description="Первый экран, резюме, контакты и соцсети."
         source={source}
         updatedAt={updatedAt}
       />

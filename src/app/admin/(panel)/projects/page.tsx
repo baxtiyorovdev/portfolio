@@ -12,7 +12,7 @@ export default async function ProjectsAdminPage() {
     <>
       <AdminHeader
         title="Проекты"
-        description="Галерея на главной и страница /projects."
+        description="Первые шесть показываются на экране ноутбука на главной, все остальные — на странице /projects."
         source={source}
         updatedAt={updatedAt}
       />

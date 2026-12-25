@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { fontVariables } from "@/lib/fonts";
+import { adminFont } from "@/lib/fonts";
 import { siteConfig } from "@/lib/site";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { SiteChrome } from "@/components/layout/SiteChrome";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { getPortfolio } from "@/lib/content";
 import { buildSiteGraph } from "@/lib/structured-data";
 
@@ -68,42 +68,8 @@ export const metadata: Metadata = {
   category: "technology",
 };
 
-// Keep "preloader:done" / "bento-preloaded" in sync with src/lib/intro.ts.
-const bootScript = `(function () {
-  var root = document.documentElement;
-
-  function fit() {
-    var scale = Math.min(innerWidth / 1512, innerHeight / 784);
-    root.style.setProperty("--bento-scale", Math.max(0.9, Math.min(scale, 1.25)).toFixed(4));
-  }
-  fit();
-  addEventListener("resize", fit);
-
-  // Search engines and audit tools get the finished page: no preloader, no
-  // cards hidden while waiting for their entrance animation (same content).
-  if (/bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|lighthouse|pagespeed|headless/i.test(navigator.userAgent)) {
-    root.classList.add("crawler");
-    return;
-  }
-  root.classList.add("js");
-
-  var seen = false;
-  try { seen = sessionStorage.getItem("bento-preloaded") === "1"; } catch (e) {}
-  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var admin = location.pathname.indexOf("/admin") === 0;
-  if (!seen && !reduced && !admin) {
-    root.classList.add("preloading");
-    // Failsafe: never let the overlay trap the page if something goes wrong.
-    setTimeout(function () {
-      if (!root.classList.contains("preloading")) return;
-      root.classList.remove("preloading");
-      dispatchEvent(new Event("preloader:done"));
-    }, 8000);
-  }
-})();`;
-
 export const viewport: Viewport = {
-  themeColor: "#050505",
+  themeColor: "#151413",
   colorScheme: "dark",
 };
 
@@ -117,16 +83,11 @@ export default async function RootLayout({
 }) {
   const data = await getPortfolio();
   return (
-    <html lang="en" className={fontVariables} suppressHydrationWarning>
-      <head>
-        {/* Runs before first paint: flags JS (so [data-reveal] cards start hidden
-            only when GSAP can reveal them) and sets --bento-scale, which fits the
-            1512×784 home grid to the viewport like Figma's prototype view. */}
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
-      </head>
+    // The attribute tells Next.js to jump, not glide, when the route changes.
+    <html lang="en" className={adminFont} data-scroll-behavior="smooth">
       <body className="antialiased">
         <JsonLd data={buildSiteGraph(data)} />
-        <SiteChrome name={data.about.name} title={data.about.title} />
+        <PageViewTracker />
         {children}
       </body>
     </html>

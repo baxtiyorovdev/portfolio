@@ -11,7 +11,7 @@ export default async function HomeAdminPage() {
     <>
       <AdminHeader
         title="Главная"
-        description="Карточки «My Stacks», «Solutions Suite» и «Workflow Highlights»."
+        description="Основной стек, услуги и этапы работы."
         source={source}
         updatedAt={updatedAt}
       />

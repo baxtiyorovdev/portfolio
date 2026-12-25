@@ -129,7 +129,7 @@ const RESUME_LABELS: Labels = {
 const HOME_LABELS: Labels = {
   item: "№",
   fields: {
-    featuredStack: "My Stacks",
+    featuredStack: "Основной стек",
     services: "Услуги",
     workflow: "Этапы работы",
     name: "Название",
