@@ -43,7 +43,8 @@ export function ProjectsView({ projects }: { projects: Project[] }) {
                   alt=""
                   fill
                   sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
-                  priority={i < 3}
+                  // Not `priority`: its preload would also run on every page that links here.
+                  loading={i < 3 ? "eager" : "lazy"}
                 />
               </Window>
               <h2>{entry.project.title}</h2>

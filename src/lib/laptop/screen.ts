@@ -65,14 +65,12 @@ export function createScreen(stops: Stop[], font: string) {
     }
     const image = new Image();
     image.onload = () => {
-      // Cover the area under the title bar: crop the bottom of tall shots, the sides of wide ones.
-      const scale = Math.max(SW / image.width, (SH - BAR) / image.height);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, BAR, SW, SH - BAR);
-      ctx.clip();
-      ctx.drawImage(image, (SW - image.width * scale) / 2, BAR, image.width * scale, image.height * scale);
-      ctx.restore();
+      // Always show the full width. Tall shots are cut at the bottom; under wide ones the
+      // last row of pixels is stretched down, which continues the page's own background.
+      const height = Math.round((image.height * SW) / image.width);
+      ctx.drawImage(image, 0, BAR, SW, height);
+      const rest = SH - BAR - height;
+      if (rest > 0) ctx.drawImage(image, 0, image.height - 2, image.width, 1, 0, BAR + height, SW, rest);
       dirty = true;
     };
     image.src = optimized(stop.screen.image);

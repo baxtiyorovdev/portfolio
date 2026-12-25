@@ -78,13 +78,13 @@ function cylinder(r: number, h: number, x: number, y: number, z: number, segment
 }
 
 
-/** Text printed flat on a part. */
-function label(text: string, w: number, d: number, color: string, size: number, font: string) {
-  const scale = 220;
+/** Text printed flat on a part. `scale` is the texture's resolution in pixels per unit. */
+function label(text: string, w: number, d: number, color: string, size: number, font: string, scale = 440) {
   const canvas = document.createElement("canvas");
   canvas.width = w * scale;
   canvas.height = d * scale;
-  const ctx = canvas.getContext("2d")!;
+  // Rasterize on the CPU: text drawn on the GPU can reach WebGL with holes in its letters.
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   let px = size * scale;
   ctx.font = `700 ${px}px ${font}`;
   px *= Math.min(1, (canvas.width * 0.9) / ctx.measureText(text).width);
@@ -97,9 +97,19 @@ function label(text: string, w: number, d: number, color: string, size: number, 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const material = new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false });
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    transparent: true,
+    toneMapped: false,
+    depthWrite: false,
+    // Always wins against the surface it is printed on.
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -4,
+  });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
   mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 1;
   return { mesh, material };
 }
 
@@ -187,7 +197,8 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
     return { group, bar, label: text.material, x, o: 0 };
   });
 
-  // --- Board: fans, heat pipe, and one module per step of the work process
+  // --- Board: fans, heat pipe, and one module per step of the work process. Everything stays
+  // under 0.17 high, or it would stick out through the keyboard when the laptop is assembled.
   const board = new THREE.Group();
   const fans: THREE.Group[] = [];
   board.add(solid(slab(shape(5.8, 1.98, 0.12), 0.05, 0, 0, -0.86), fill(0x1b1922), lines.board));
@@ -197,10 +208,10 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
     const inner = new THREE.Path();
     inner.absarc(0, 0, 0.43, 0, TAU, false);
     ring.holes.push(inner);
-    const blades: THREE.BufferGeometry[] = [cylinder(0.13, 0.17, 0, 0, 0, 24)];
+    const blades: THREE.BufferGeometry[] = [cylinder(0.13, 0.1, 0, 0, 0, 24)];
     for (let i = 0; i < 11; i++) {
-      const box = new THREE.BoxGeometry(0.27, 0.13, 0.02);
-      box.translate(0.27, 0.08, 0);
+      const box = new THREE.BoxGeometry(0.27, 0.08, 0.02);
+      box.translate(0.27, 0.05, 0);
       box.rotateY((i / 11) * TAU);
       blades.push(box.toNonIndexed());
       box.dispose();
@@ -208,7 +219,7 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
     const fan = solid(mergeGeometries(blades), part, lines.board);
     fan.position.set(x, 0.06, -1.25);
     fans.push(fan);
-    board.add(solid(slab(ring, 0.2, x, 0.05, -1.25, 28), part, lines.board), fan);
+    board.add(solid(slab(ring, 0.12, x, 0.05, -1.25, 28), part, lines.board), fan);
   }
   {
     const path = [
@@ -217,7 +228,7 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
       [0, -1.5],
       [1, -1.62],
       [1.75, -1.3],
-    ].map(([x, z]) => new THREE.Vector3(x, 0.13, z));
+    ].map(([x, z]) => new THREE.Vector3(x, 0.105, z));
     const pipe = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 40, 0.06, 8);
     const small: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 16; i++) small.push(slab(shape(0.1, 0.17, 0.01), 0.06, -1.35 + i * 0.18, 0.05, -1.02));
@@ -237,9 +248,9 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
     for (let k = 0; k < 7; k++)
       for (const z of [-1, 1]) pins.push(slab(shape(0.05, 0.08, 0.01), 0.05, (k / 6 - 0.5) * (w - 0.24), 0, z * 0.37));
     const text = label(step, w - 0.04, 0.5, "#ffffff", 0.2, font);
-    text.mesh.position.y = 0.17;
+    text.mesh.position.y = 0.115;
     group.add(
-      solid(slab(shape(w, 0.66, 0.07), 0.16), material, lines.board),
+      solid(slab(shape(w, 0.66, 0.07), 0.11), material, lines.board),
       solid(mergeGeometries(pins), part, lines.board),
       text.mesh,
     );
@@ -292,7 +303,7 @@ export function buildLaptop(parts: LaptopParts, screenTexture: THREE.Texture, fo
         continue;
       }
       const material = fill(0x1d2a3d, { emissive: COLORS.skills, emissiveIntensity: 0 });
-      const text = label(parts.skills[j], 0.42, 0.42, "#ffffff", 0.13, font);
+      const text = label(parts.skills[j], 0.42, 0.42, "#ffffff", 0.13, font, 900);
       text.mesh.position.y = 0.135;
       const group = new THREE.Group();
       group.add(solid(cap, material, lines.skillKeys), text.mesh);

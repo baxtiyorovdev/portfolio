@@ -56,6 +56,18 @@ function poses(stops: Stop[]): Pose[] {
   });
 }
 
+/**
+ * On the way to these stops some parts have to wait for others, or they would pass
+ * through each other: [start, end] within the 1000 ms between two stops.
+ */
+const ORDER: Partial<Record<StopKind, Partial<Record<keyof Pose, [number, number]>>>> = {
+  // The screen's light goes out before the keys fly past it, and comes on once the lid is open.
+  skills: { glowPanel: [0, 340] },
+  process: { topY: [360, 760], topZ: [400, 860], lid: [400, 860], board: [560, 1000], base: [560, 1000] },
+  education: { board: [220, 620] },
+  contact: { topY: [360, 1000], topZ: [360, 900], lid: [480, 1000], glowPanel: [720, 1000] },
+};
+
 /** Where the laptop sits and how big it is, in world units. */
 type Placement = { x: number; y: number; scale: number };
 
@@ -89,7 +101,7 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 4, 60);
   camera.position.z = CAMERA_DISTANCE;
   const keyLight = new THREE.DirectionalLight(0xffeedd, 2.4);
   keyLight.position.set(-5, 9, 7);
@@ -118,19 +130,31 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   const path = poses(stops);
   const pose: Pose = { ...path[0] };
   const timeline = createTimeline({ autoplay: false, defaults: { duration: 1000, ease: "inOut(2)" } });
-  path.slice(1).forEach((next, i) => timeline.add(pose, { ...next }, i * 1000));
+  path.slice(1).forEach((next, i) => {
+    const order = ORDER[stops[i + 1].kind] ?? {};
+    const values = Object.entries(next).map(([name, to]) => {
+      const [start, end] = order[name as keyof Pose] ?? [0, 1000];
+      return [name, { to, delay: start, duration: end - start }];
+    });
+    timeline.add(pose, Object.fromEntries(values), i * 1000);
+  });
 
-  // Keys, modules and cells leave the body one after another around their own stop.
-  const scatter = (targets: { o: number }[], stop: number) => {
+  // Keys, modules and cells leave the body one after another around their own stop. They
+  // are back in place before the lid closes over them, and wait until it is out of the way.
+  const scatter = (targets: { o: number }[], stop: number, start: number) => {
     if (stop < 1 || targets.length === 0) return;
-    timeline.add(targets, { o: 1, duration: 550, ease: "out(3)", delay: stagger(45) }, (stop - 1) * 1000 + 80);
-    if (stop < count - 1) {
-      timeline.add(targets, { o: 0, duration: 550, ease: "inOut(2)", delay: stagger(35) }, stop * 1000 + 40);
-    }
+    const spread = (total: number) => stagger(targets.length > 1 ? total / (targets.length - 1) : 0);
+    const rise = (1000 - start) * 0.6;
+    timeline.add(
+      targets,
+      { o: 1, duration: rise, ease: "out(3)", delay: spread(1000 - start - rise) },
+      (stop - 1) * 1000 + start,
+    );
+    if (stop < count - 1) timeline.add(targets, { o: 0, duration: 280, delay: spread(100) }, stop * 1000);
   };
-  scatter(model.keys, indexOf("skills"));
-  scatter(model.modules, indexOf("process"));
-  scatter(model.cells, indexOf("education"));
+  scatter(model.keys, indexOf("skills"), 220);
+  scatter(model.modules, indexOf("process"), 620);
+  scatter(model.cells, indexOf("education"), 340);
 
   /* --- one-off animations --- */
   const running = new Set<JSAnimation>();
@@ -367,8 +391,8 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     const float = (phase: number) => Math.sin(time * 1.1 + phase) * 0.045 * pose.tags;
 
     model.base.position.y = pose.base * spread;
-    model.battery.position.y = 0.12 + pose.battery * spread + float(1);
-    model.board.position.y = 0.13 + pose.board * spread + float(2);
+    model.battery.position.y = 0.105 + pose.battery * spread + float(1);
+    model.board.position.y = 0.11 + pose.board * spread + float(2);
     model.top.position.set(0, 0.3 + pose.topY, pose.topZ);
     model.keyboard.position.y = 0.02 + pose.keys * spread + float(3);
     model.lid.position.set(0, 0.12 + pose.lift * spread, -2.02 - pose.lift * 0.25 * spread);

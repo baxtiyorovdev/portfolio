@@ -535,7 +535,8 @@ html:has(.site) {
   .window-body {
     position: relative;
     display: block;
-    aspect-ratio: 16 / 9;
+    /* The shape of a browser window screenshot, so its sides aren't cut off. */
+    aspect-ratio: 2.12;
   }
   .window-body img {
     object-fit: cover;
