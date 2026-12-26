@@ -1,10 +1,6 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import type { IconType } from "react-icons";
-import { RiArrowDownLine, RiArrowUpLine } from "react-icons/ri";
+import { RiAddLine, RiArrowDownLine, RiArrowUpLine, RiCloseLine } from "react-icons/ri";
 import { cn } from "@/lib/utils";
-
-export const inputClass =
-  "w-full rounded-tile border border-line bg-surface px-3.5 text-sm font-medium text-fg outline-none transition-colors duration-200 placeholder:text-[#5f5f5f] hover:border-line-strong focus:border-primary focus:ring-2 focus:ring-primary/30";
 
 /**
  * Label + control + optional hint. Wraps a single control in a <label>; use
@@ -27,58 +23,52 @@ export function Field({
   const Tag = as === "label" ? "label" : "div";
   return (
     <Tag className={cn("flex min-w-0 flex-col gap-1.5", className)} {...(as === "group" ? { role: "group", "aria-label": label } : {})}>
-      <span className="text-[13px] font-medium text-muted">{label}</span>
+      <span className="text-[15px] font-semibold text-soft">{label}</span>
       {children}
-      {hint && <span className="text-xs font-medium text-faint">{hint}</span>}
+      {hint && <span className="text-[14px] text-faint">{hint}</span>}
     </Tag>
   );
 }
 
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cn(inputClass, "h-11", className)} />;
+  return <input {...props} className={cn("input", className)} />;
 }
 
 export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea rows={4} {...props} className={cn(inputClass, "resize-y py-2.5 leading-relaxed", className)} />;
+  return <textarea rows={4} {...props} className={cn("input", className)} />;
 }
 
 export function SelectInput({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} className={cn(inputClass, "h-11 cursor-pointer appearance-none bg-surface pr-8", className)}>
+    <select {...props} className={cn("input", className)}>
       {children}
     </select>
   );
 }
 
-/** A titled card that groups related fields. */
+/** A titled surface that groups related fields or one chart. */
 export function Panel({
-  icon: Icon,
   title,
   description,
   actions,
   children,
   className,
+  onFocus,
 }: {
-  icon?: IconType;
   title: string;
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Focus anywhere inside; used to turn the 3D preview to what is being edited. */
+  onFocus?: () => void;
 }) {
   return (
-    <section className={cn("flex flex-col gap-5 rounded-card border border-white/5 bg-card p-5 sm:p-6", className)}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          {Icon && (
-            <span className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-icon text-primary">
-              <Icon aria-hidden className="size-[18px]" />
-            </span>
-          )}
-          <div>
-            <h2 className="text-base font-semibold text-fg">{title}</h2>
-            {description && <p className="mt-0.5 text-[13px] font-medium text-muted">{description}</p>}
-          </div>
+    <section onFocus={onFocus} className={cn("flex min-w-0 flex-col gap-5 rounded-[10px] bg-card p-5 sm:p-6", className)}>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-bold leading-tight tracking-[-0.01em]">{title}</h2>
+          {description && <p className="mt-1 max-w-[64ch] text-[15px] text-muted">{description}</p>}
         </div>
         {actions}
       </header>
@@ -87,8 +77,10 @@ export function Panel({
   );
 }
 
-const smallButton =
-  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-[8px] bg-icon text-soft transition-colors hover:bg-button-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-35";
+/** One editable row of a list. */
+export function Row({ children, className }: { children: ReactNode; className?: string }) {
+  return <li className={cn("rounded-lg border border-line p-2.5", className)}>{children}</li>;
+}
 
 /** Move-up / move-down controls for list rows. */
 export function MoveButtons({
@@ -103,22 +95,22 @@ export function MoveButtons({
   label: string;
 }) {
   return (
-    <span className="flex gap-1.5">
+    <span className="flex shrink-0 gap-1.5">
       <button
         type="button"
-        className={smallButton}
+        className="key small square"
         disabled={index === 0}
         onClick={() => onMove(index, index - 1)}
-        aria-label={`Поднять: ${label}`}
+        aria-label={`Move up: ${label}`}
       >
         <RiArrowUpLine aria-hidden className="size-4" />
       </button>
       <button
         type="button"
-        className={smallButton}
+        className="key small square"
         disabled={index === length - 1}
         onClick={() => onMove(index, index + 1)}
-        aria-label={`Опустить: ${label}`}
+        aria-label={`Move down: ${label}`}
       >
         <RiArrowDownLine aria-hidden className="size-4" />
       </button>
@@ -126,16 +118,31 @@ export function MoveButtons({
   );
 }
 
-/** Secondary "add item" button used under lists. */
+export function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`Remove: ${label}`} className="key small square danger">
+      <RiCloseLine aria-hidden className="size-4" />
+    </button>
+  );
+}
+
+/** "Add item" button under a list. */
 export function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-tile border border-dashed border-line-strong text-[13px] font-medium text-muted transition-colors hover:border-primary hover:text-fg"
-    >
+    <button type="button" onClick={onClick} className="key self-start">
+      <RiAddLine aria-hidden className="size-4" />
       {children}
     </button>
+  );
+}
+
+/** Form on the left, 3D preview pinned beside it; above it on narrower screens. */
+export function EditorLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,38%)]">
+      <aside className="xl:sticky xl:top-6 xl:order-2">{preview}</aside>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
+    </div>
   );
 }
 

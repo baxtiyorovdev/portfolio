@@ -6,8 +6,8 @@ import { ProjectLinks } from "@/components/projects/ProjectLinks";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { EducationList, SkillLevels, StepList, TagList } from "@/components/site/Lists";
 import { getPortfolio } from "@/lib/content";
-import { COLORS, HOME_PROJECTS, MAX_CELLS, MAX_KEYS, projectColor, type Stop } from "@/lib/laptop/config";
-import { getEducationHistory, getStats } from "@/lib/portfolio";
+import { COLORS, HOME_PROJECTS, projectColor, type Stop } from "@/lib/laptop/config";
+import { getLaptopParts, getStats } from "@/lib/portfolio";
 import { siteConfig } from "@/lib/site";
 import { buildProfilePage } from "@/lib/structured-data";
 
@@ -50,13 +50,7 @@ export default async function Home() {
     { id: "education", kind: "education", label: "Education", color: COLORS.education },
     { id: "contact", kind: "contact", label: "Contact", color: COLORS.contact },
   ];
-  const parts = {
-    skills: resume.skills.slice(0, MAX_KEYS).map((skill) => skill.name),
-    steps: workflow.map((step) => step.title),
-    years: getEducationHistory(resume)
-      .slice(-MAX_CELLS)
-      .map((item) => (item.start ? `’${String(item.start).slice(-2)}` : "•")),
-  };
+  const parts = getLaptopParts(data);
 
   return (
     <>

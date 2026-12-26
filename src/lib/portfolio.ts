@@ -1,4 +1,5 @@
 import type { About, PortfolioData, Project, Resume } from "@/types";
+import { MAX_CELLS, MAX_KEYS, type LaptopParts } from "./laptop/config";
 
 /*
  * Pure helpers over PortfolioData. Content itself is loaded on the server with
@@ -57,6 +58,17 @@ export function getEducationHistory(resume: Resume) {
       };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+/** What the content prints on the 3D laptop: keycaps, board modules and battery cells. */
+export function getLaptopParts({ resume, workflow }: Pick<PortfolioData, "resume" | "workflow">): LaptopParts {
+  return {
+    skills: resume.skills.slice(0, MAX_KEYS).map((skill) => skill.name),
+    steps: workflow.map((step) => step.title),
+    years: getEducationHistory(resume)
+      .slice(-MAX_CELLS)
+      .map((item) => (item.start ? `’${String(item.start).slice(-2)}` : "•")),
+  };
 }
 
 /** Headline numbers, all derived from real data. */

@@ -2,8 +2,6 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 import { RiCloseLine } from "react-icons/ri";
-import { inputClass } from "./fields";
-import { cn } from "@/lib/utils";
 
 /**
  * Editable list of short strings (roles, languages, technologies).
@@ -12,7 +10,7 @@ import { cn } from "@/lib/utils";
 export function TagInput({
   value,
   onChange,
-  placeholder = "Добавить и нажать Enter",
+  placeholder = "Type and press Enter",
   suggestions,
   max,
 }: {
@@ -44,20 +42,17 @@ export function TagInput({
   }
 
   return (
-    <div className={cn(inputClass, "flex min-h-11 flex-wrap items-center gap-1.5 px-2 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30")}>
+    <div className="input flex flex-wrap items-center gap-1.5 !px-2 !py-1.5">
       {value.map((tag) => (
-        <span
-          key={tag}
-          className="inline-flex items-center gap-1 rounded-full border-[0.5px] border-white/5 bg-tile py-1 pl-2.5 pr-1 text-[13px] text-soft"
-        >
+        <span key={tag} className="inline-flex items-center gap-1 rounded-[5px] bg-tile py-1 pl-2.5 pr-1 text-[15px] text-soft">
           {tag}
           <button
             type="button"
             onClick={() => onChange(value.filter((item) => item !== tag))}
-            aria-label={`Удалить ${tag}`}
-            className="grid size-5 cursor-pointer place-items-center rounded-full text-faint transition-colors hover:bg-button-hover hover:text-fg"
+            aria-label={`Remove ${tag}`}
+            className="grid size-6 cursor-pointer place-items-center rounded-[4px] text-faint transition-colors hover:text-bad"
           >
-            <RiCloseLine aria-hidden className="size-3.5" />
+            <RiCloseLine aria-hidden className="size-4" />
           </button>
         </span>
       ))}
@@ -68,8 +63,9 @@ export function TagInput({
         onBlur={() => add(draft)}
         disabled={full}
         list={suggestions ? listId : undefined}
-        placeholder={full ? `Максимум ${max}` : placeholder}
-        className="h-8 min-w-[140px] flex-1 bg-transparent px-1.5 text-sm text-fg outline-none placeholder:text-[#5f5f5f]"
+        aria-label="New item"
+        placeholder={full ? `${max} at most` : placeholder}
+        className="h-8 min-w-[140px] flex-1 bg-transparent px-1.5 outline-none placeholder:text-[#7d776d]"
       />
       {suggestions && (
         <datalist id={listId}>

@@ -1,30 +1,21 @@
 "use client";
 
-import { RiAddLine, RiCloseLine, RiLayoutGridFill, RiSparkling2Fill, RiStackFill } from "react-icons/ri";
 import { saveHome } from "@/app/admin/actions";
 import { PROCESS_ICONS, SERVICE_ICONS } from "@/lib/icons";
-import type { ProcessIcon, ProcessStep, Service, ServiceIcon } from "@/types";
-import { AddButton, Field, MoveButtons, Panel, SelectInput, TextInput, moveItem, replaceItem } from "./fields";
+import { COLORS, type Stop } from "@/lib/laptop/config";
+import { getLaptopParts } from "@/lib/portfolio";
+import type { ProcessIcon, ProcessStep, Resume, Service, ServiceIcon } from "@/types";
+import { AddButton, EditorLayout, Field, MoveButtons, Panel, RemoveButton, Row, SelectInput, TextInput, moveItem, replaceItem } from "./fields";
+import { LaptopPreview } from "./LaptopPreview";
 import { SaveBar } from "./SaveBar";
 import { TagInput } from "./TagInput";
 import { useSectionForm } from "./useSectionForm";
 
 type HomeContent = { featuredStack: string[]; services: Service[]; workflow: ProcessStep[] };
 
-function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Удалить: ${label}`}
-      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[8px] bg-icon text-soft transition-colors hover:text-[#ff6b6b]"
-    >
-      <RiCloseLine aria-hidden className="size-4" />
-    </button>
-  );
-}
+const STOPS: Stop[] = [{ id: "process", kind: "process", label: "Process", color: COLORS.process }];
 
-/** Select with a live preview of the chosen glyph. */
+/** Select with a live preview of the chosen icon. */
 function IconSelect<K extends string>({
   value,
   options,
@@ -36,11 +27,9 @@ function IconSelect<K extends string>({
 }) {
   const Preview = options[value].icon;
   return (
-    <span className="flex shrink-0 items-center gap-2">
-      <span aria-hidden className="grid size-9 place-items-center rounded-[8px] bg-icon text-soft">
-        <Preview className="size-4" />
-      </span>
-      <SelectInput aria-label="Иконка" value={value} onChange={(e) => onChange(e.target.value as K)} className="w-[150px]">
+    <span className="flex min-w-[170px] flex-1 items-center gap-2.5">
+      <Preview aria-hidden className="size-5 shrink-0 text-accent" />
+      <SelectInput aria-label="Icon" value={value} onChange={(e) => onChange(e.target.value as K)}>
         {(Object.keys(options) as K[]).map((key) => (
           <option key={key} value={key}>
             {options[key].label}
@@ -51,34 +40,92 @@ function IconSelect<K extends string>({
   );
 }
 
-export function HomeForm({ initial, skillNames }: { initial: HomeContent; skillNames: string[] }) {
+export function HomeForm({ initial, resume }: { initial: HomeContent; resume: Resume }) {
   const form = useSectionForm(initial, saveHome);
   const home = form.value;
   const set = (patch: Partial<HomeContent>) => form.setValue({ ...home, ...patch });
 
   return (
-    <div className="flex flex-col gap-3">
-      <Panel icon={RiStackFill} title="Основной стек" description="До 4 технологий под кнопками на первом экране.">
-        <Field as="group" label="Технологии" hint="Подсказки берутся из навыков в резюме">
+    <EditorLayout
+      preview={
+        <LaptopPreview
+          stops={STOPS}
+          parts={getLaptopParts({ resume, workflow: home.workflow })}
+          view="process"
+          label="Work steps as modules on the laptop’s board"
+        >
+          <p className="text-center text-[15px] text-muted">Every work step is a module on the board. Short names fit best.</p>
+        </LaptopPreview>
+      }
+    >
+      <Panel title="How you work" description="Steps of the process, in order.">
+        <ul className="flex flex-col gap-2.5">
+          {home.workflow.map((step, index) => (
+            <Row key={index} className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                <TextInput
+                  aria-label="Step"
+                  placeholder="Step"
+                  value={step.title}
+                  onChange={(e) => set({ workflow: replaceItem(home.workflow, index, { title: e.target.value }) })}
+                  className="min-w-[150px] flex-1"
+                />
+                <IconSelect<ProcessIcon>
+                  value={step.icon}
+                  options={PROCESS_ICONS}
+                  onChange={(icon) => set({ workflow: replaceItem(home.workflow, index, { icon }) })}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <TextInput
+                  aria-label="What happens in this step"
+                  placeholder="What happens in this step"
+                  value={step.description}
+                  onChange={(e) => set({ workflow: replaceItem(home.workflow, index, { description: e.target.value }) })}
+                  className="min-w-[200px] flex-1"
+                />
+                <MoveButtons
+                  index={index}
+                  length={home.workflow.length}
+                  label={step.title}
+                  onMove={(from, to) => set({ workflow: moveItem(home.workflow, from, to) })}
+                />
+                <RemoveButton
+                  label={step.title}
+                  onClick={() => set({ workflow: home.workflow.filter((_, i) => i !== index) })}
+                />
+              </div>
+            </Row>
+          ))}
+        </ul>
+        {home.workflow.length < 6 && (
+          <AddButton onClick={() => set({ workflow: [...home.workflow, { title: "", description: "", icon: "build" }] })}>
+            Add step
+          </AddButton>
+        )}
+      </Panel>
+
+      <Panel title="Main stack" description="Up to 4 technologies under the buttons on the first screen.">
+        <Field as="group" label="Technologies" hint="Suggestions come from your skills">
           <TagInput
             value={home.featuredStack}
             onChange={(featuredStack) => set({ featuredStack })}
-            suggestions={skillNames}
+            suggestions={resume.skills.map((skill) => skill.name)}
             max={4}
           />
         </Field>
       </Panel>
 
-      <Panel icon={RiLayoutGridFill} title="Услуги" description="Список под навыками на главной и в резюме.">
-        <ul className="grid gap-2 lg:grid-cols-2">
+      <Panel title="Services" description="Listed under the skills on the home page and in the resume.">
+        <ul className="flex flex-col gap-2.5">
           {home.services.map((service, index) => (
-            <li key={index} className="flex flex-wrap items-center gap-2 rounded-tile border border-line bg-tile p-2">
+            <Row key={index} className="flex flex-wrap items-center gap-2">
               <TextInput
-                aria-label="Название услуги"
-                placeholder="Название"
+                aria-label="Service"
+                placeholder="Service"
                 value={service.name}
                 onChange={(e) => set({ services: replaceItem(home.services, index, { name: e.target.value }) })}
-                className="min-w-[160px] flex-1"
+                className="min-w-[170px] flex-1"
               />
               <IconSelect<ServiceIcon>
                 value={service.icon}
@@ -95,63 +142,15 @@ export function HomeForm({ initial, skillNames }: { initial: HomeContent; skillN
                 label={service.name}
                 onClick={() => set({ services: home.services.filter((_, i) => i !== index) })}
               />
-            </li>
+            </Row>
           ))}
         </ul>
         {home.services.length < 12 && (
-          <AddButton onClick={() => set({ services: [...home.services, { name: "", icon: "code" }] })}>
-            <RiAddLine aria-hidden className="size-4" /> Добавить услугу
-          </AddButton>
-        )}
-      </Panel>
-
-      <Panel icon={RiSparkling2Fill} title="Этапы работы" description="Раздел «How I work»: каждый этап становится чипом на плате ноутбука, поэтому названия лучше короткие.">
-        <ul className="flex flex-col gap-2">
-          {home.workflow.map((step, index) => (
-            <li key={index} className="flex flex-col gap-2 rounded-tile border border-line bg-tile p-2 lg:flex-row lg:items-center">
-              <TextInput
-                aria-label="Название этапа"
-                placeholder="Этап"
-                value={step.title}
-                onChange={(e) => set({ workflow: replaceItem(home.workflow, index, { title: e.target.value }) })}
-                className="lg:w-[200px] lg:shrink-0"
-              />
-              <TextInput
-                aria-label="Описание этапа"
-                placeholder="Описание"
-                value={step.description}
-                onChange={(e) => set({ workflow: replaceItem(home.workflow, index, { description: e.target.value }) })}
-              />
-              <span className="flex items-center gap-2">
-                <IconSelect<ProcessIcon>
-                  value={step.icon}
-                  options={PROCESS_ICONS}
-                  onChange={(icon) => set({ workflow: replaceItem(home.workflow, index, { icon }) })}
-                />
-                <MoveButtons
-                  index={index}
-                  length={home.workflow.length}
-                  label={step.title}
-                  onMove={(from, to) => set({ workflow: moveItem(home.workflow, from, to) })}
-                />
-                <RemoveButton
-                  label={step.title}
-                  onClick={() => set({ workflow: home.workflow.filter((_, i) => i !== index) })}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-        {home.workflow.length < 6 && (
-          <AddButton
-            onClick={() => set({ workflow: [...home.workflow, { title: "", description: "", icon: "build" }] })}
-          >
-            <RiAddLine aria-hidden className="size-4" /> Добавить этап
-          </AddButton>
+          <AddButton onClick={() => set({ services: [...home.services, { name: "", icon: "code" }] })}>Add service</AddButton>
         )}
       </Panel>
 
       <SaveBar dirty={form.dirty} pending={form.pending} status={form.status} onSave={form.save} />
-    </div>
+    </EditorLayout>
   );
 }

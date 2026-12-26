@@ -1,63 +1,316 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Tailwind entry point and the design tokens of the admin panel (/admin).
-   The public site has its own stylesheet: src/app/(site)/site.css.
+   Tailwind entry point and the design system of the admin panel (/admin).
+   It shares its look with the public site (src/app/(site)/site.css): warm
+   black, one colour per section (--accent), outlined 3D parts.
 --------------------------------------------------------------------------- */
-@theme {
-  --color-canvas: #050505;
-  --color-card: #101010;
-  --color-surface: #141414;
-  --color-tile: #191919;
-  --color-button: #1f1f1f;
-  --color-button-hover: #262626;
-  --color-icon: #282828;
-  --color-line: rgb(255 255 255 / 0.06);
-  --color-line-strong: rgb(255 255 255 / 0.12);
+@theme inline {
+  --color-canvas: #151413;
+  --color-card: #1c1a18;
+  --color-surface: #100f0e;
+  --color-tile: #25221f;
+  --color-line: #3a3733;
+  --color-line-strong: #6b665e;
 
-  --color-fg: #e6e6e6;
-  --color-soft: #cccccc;
-  --color-muted: #999999;
-  --color-faint: #8a8a8a;
+  --color-fg: #f6f3ee;
+  --color-soft: #dcd7ce;
+  --color-muted: #b9b4aa;
+  --color-faint: #999287;
 
-  --color-primary: #916ce7;
-  --color-primary-hover: #a283ee;
+  --color-accent: var(--accent);
+  --color-good: #46c98b;
+  --color-bad: #ff7a6e;
+  --color-warn: #ffc12e;
 
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-
-  --radius-card: 20px;
-  --radius-tile: 12px;
+  --font-sans: var(--font-barlow), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-mono-site), ui-monospace, monospace;
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    background: var(--color-canvas);
+    background: #151413;
   }
-
   body {
     min-height: 100dvh;
-    background: var(--color-canvas);
-    color: var(--color-fg);
-    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-
-  ::selection {
-    background: color-mix(in srgb, var(--color-primary) 45%, transparent);
-    color: #fff;
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
 }
 
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+@layer components {
+  .admin {
+    --accent: #ff5a4d;
+    /* Again here: next/font sets its variables on this element, not on :root. */
+    --font-sans: var(--font-barlow), "Helvetica Neue", Arial, sans-serif;
+    --font-mono: var(--font-mono-site), ui-monospace, monospace;
+    min-height: 100dvh;
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font: 500 16px/1.45 var(--font-sans);
+
+    h1,
+    h2,
+    h3 {
+      text-wrap: balance;
+    }
+    :focus-visible {
+      outline: 2px solid var(--color-fg);
+      outline-offset: 3px;
+      border-radius: 5px;
+    }
+    ::selection {
+      background: var(--accent);
+      color: var(--color-canvas);
+    }
+  }
+
+  /* --- Keycaps: every button is a key of the laptop. The shadow is the side of
+         the cap; pressing moves the face down onto it. --- */
+  .key {
+    --cap: var(--color-tile);
+    --edge: #7a7468;
+    --depth: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 40px;
+    margin-bottom: var(--depth);
+    padding: 0 16px;
+    border-radius: 6px;
+    background: var(--cap);
+    box-shadow:
+      inset 0 0 0 1px var(--edge),
+      0 var(--depth) 0 0 #0b0a0a,
+      0 var(--depth) 0 1px var(--edge);
+    color: var(--color-soft);
+    font: 500 14px/1.2 var(--font-mono);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s,
+      background 0.2s,
+      color 0.2s;
+  }
+  .key:hover:not(:disabled) {
+    --edge: var(--color-fg);
+    color: var(--color-fg);
+  }
+  .key:active:not(:disabled),
+  .key[aria-current],
+  .key[aria-pressed="true"] {
+    transform: translateY(calc(var(--depth) - 1px));
+    box-shadow:
+      inset 0 0 0 1px var(--edge),
+      0 1px 0 0 #0b0a0a,
+      0 1px 0 1px var(--edge);
+  }
+  .key[aria-current],
+  .key[aria-pressed="true"],
+  .key.solid {
+    --cap: var(--accent);
+    --edge: var(--accent);
+    color: var(--color-canvas);
+  }
+  .key.solid:hover:not(:disabled) {
+    --cap: var(--color-fg);
+    color: var(--color-canvas);
+  }
+  .key:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .key.small {
+    --depth: 3px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .key.square {
+    width: 36px;
+    padding: 0;
+  }
+  .key.danger:hover:not(:disabled),
+  .key.danger[data-armed] {
+    --edge: var(--color-bad);
+    color: var(--color-bad);
+  }
+
+  /* --- Sidebar links: the icon sits on the keycap --- */
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    color: var(--color-muted);
+    font-size: 17px;
+    font-weight: 600;
+    transition: color 0.2s;
+  }
+  .nav-link .key {
+    flex: none;
+    width: 40px;
+    padding: 0;
+    pointer-events: none;
+  }
+  .nav-link:hover,
+  .nav-link[aria-current] {
+    color: var(--color-fg);
+  }
+  .nav-link:hover .key {
+    --edge: var(--accent);
+    color: var(--accent);
+  }
+  .nav-link:active .key,
+  .nav-link[aria-current] .key {
+    --cap: var(--accent);
+    --edge: var(--accent);
+    color: var(--color-canvas);
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 1px var(--accent);
+  }
+
+  /* --- Slabs: number tiles with a visible thickness that lean towards the pointer --- */
+  .slab {
+    --edge: #57524a;
+    position: relative;
+    margin-bottom: 7px;
+    border-radius: 8px;
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--accent) 9%, var(--color-card)),
+      var(--color-card) 55%
+    );
+    box-shadow:
+      inset 0 0 0 1px var(--edge),
+      0 7px 0 0 #0b0a0a,
+      0 7px 0 1px var(--edge);
+    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    transition:
+      transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.25s;
+  }
+  .slab:hover {
+    --edge: color-mix(in srgb, var(--accent) 70%, #57524a);
+  }
+  /* Lifted only while leaning: scaled text is slightly soft. */
+  .slab > * {
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .slab:hover > * {
+    transform: translateZ(var(--z, 18px));
+  }
+
+  /* --- Halftone, as on the laptop's screen --- */
+  .halftone {
+    background-image: radial-gradient(circle, var(--accent) 1.4px, transparent 1.7px);
+    background-size: 11px 11px;
+    pointer-events: none;
+  }
+
+  /* --- 3D scenes --- */
+  .scene {
+    position: relative;
+    overflow: clip;
+  }
+  .scene canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: pan-y;
+    opacity: 0;
+    transition: opacity 0.7s;
+  }
+  .scene[data-state="ready"] canvas {
+    opacity: 1;
+  }
+  .scene canvas[data-dragging] {
+    cursor: grabbing;
+  }
+  /** Positioned by the scene: the element's corner follows a point in 3D. */
+  .pin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  /* --- Forms --- */
+  .input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-size: 16px;
+    box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45);
+    transition: border-color 0.2s;
+  }
+  .input::placeholder {
+    color: #7d776d;
+  }
+  .input:hover {
+    border-color: var(--color-line-strong);
+  }
+  .input:focus,
+  .input:focus-within {
+    outline: none;
+    border-color: var(--accent);
+  }
+  textarea.input {
+    padding: 11px 13px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  select.input {
+    appearance: none;
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b9b4aa' stroke-width='1.6'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+
+  /* --- ID card of the profile page --- */
+  .id-card {
+    position: relative;
+    width: min(300px, 100%);
+    aspect-ratio: 300 / 440;
+    /* Hangs at a slight angle until the pointer takes over. */
+    transform: perspective(1100px) rotateX(var(--rx, 5deg)) rotateY(calc(var(--ry, -17deg) + var(--turn, 0deg)));
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .id-card > * {
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    background: var(--color-card);
+    backface-visibility: hidden;
+  }
+  /* The sheets in between give the card its thickness. */
+  .id-card > i {
+    border-color: #57524a;
+    background: #0b0a0a;
+    backface-visibility: visible;
+  }
+  .id-card .depth {
+    transform: translateZ(var(--z, 24px));
+  }
+  .id-card .side {
+    transform-style: preserve-3d;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

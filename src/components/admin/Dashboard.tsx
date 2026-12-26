@@ -1,117 +1,97 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import type { IconType } from "react-icons";
-import { RiArrowDownLine, RiArrowUpLine } from "react-icons/ri";
-import { ANALYTICS_TIME_ZONE, RANGES, type RangeDays } from "@/lib/analytics";
+import { RiArrowDownLine, RiArrowRightLine, RiArrowUpLine } from "react-icons/ri";
+import { formatCount, formatDuration, formatNumber } from "@/lib/admin-format";
+import { ANALYTICS_TIME_ZONE, RANGES, type Channel, type PageRow, type Range, type Ranked, type Visit } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import { Tilt } from "./Tilt";
 
-const number = new Intl.NumberFormat("ru-RU");
-const compact = new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 });
-
-/** Date-range presets — the one filter row that scopes everything below it. */
-export function RangeTabs({ active }: { active: RangeDays }) {
+/** Date range presets: the one filter that scopes everything below it. */
+export function RangeTabs({ active }: { active: Range }) {
   return (
-    <nav aria-label="Период" className="flex w-fit gap-1 rounded-tile border border-white/5 bg-card p-1">
-      {RANGES.map((days) => (
-        <Link
-          key={days}
-          href={`/admin?range=${days}`}
-          aria-current={days === active ? "page" : undefined}
-          className={cn(
-            "flex min-h-9 items-center rounded-[8px] px-3.5 text-[13px] font-medium transition-colors",
-            days === active ? "bg-primary text-white" : "text-muted hover:bg-tile hover:text-fg",
-          )}
-        >
-          {days} дней
+    <nav aria-label="Period" className="flex gap-2">
+      {RANGES.map(({ key, label }) => (
+        <Link key={key} href={`/admin?range=${key}`} scroll={false} aria-current={key === active.key ? "page" : undefined} className="key small">
+          {label}
         </Link>
       ))}
     </nav>
   );
 }
 
-/** Stat tile: label · value · delta vs the previous period of equal length. */
-export function StatTile({
-  icon: Icon,
-  label,
+/** Change against the period before. `goodWhenUp={false}` flips the colours. */
+export function Delta({
   value,
   previous,
-  hint,
-  hero,
-  days,
+  goodWhenUp = true,
+  points = false,
 }: {
-  icon: IconType;
-  label: string;
-  value: number | string;
-  previous?: number;
-  hint?: string;
-  hero?: boolean;
-  days?: number;
+  value: number | null;
+  previous: number | null;
+  goodWhenUp?: boolean;
+  /** Compare percentages by their difference instead of relatively. */
+  points?: boolean;
 }) {
-  const numeric = typeof value === "number";
-  let delta: { text: string; up: boolean } | null = null;
-  if (numeric && previous !== undefined) {
-    if (previous === 0) {
-      delta = value > 0 ? { text: "новое", up: true } : null;
-    } else {
-      const change = Math.round(((value - previous) / previous) * 100);
-      delta = { text: `${change > 0 ? "+" : ""}${change}%`, up: change >= 0 };
-    }
+  if (value === null || previous === null || (!points && previous === 0)) {
+    return <span className="text-faint">No earlier data</span>;
   }
-
+  const change = points ? Math.round(value - previous) : Math.round(((value - previous) / previous) * 100);
+  if (change === 0) return <span className="text-faint">No change</span>;
+  const up = change > 0;
+  const Icon = up ? RiArrowUpLine : RiArrowDownLine;
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-card border border-white/5 bg-card p-5">
-      <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
-        <Icon aria-hidden className="size-4 text-primary" />
-        {label}
-      </p>
-      <p className={cn("truncate font-semibold tracking-tight text-fg", hero ? "text-5xl" : "text-[32px]")}>
-        {numeric ? (value >= 10_000 ? compact.format(value) : number.format(value)) : value}
-      </p>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-faint">
-        {delta && (
-          <span className={cn("inline-flex items-center gap-0.5", delta.up ? "text-[#34c759]" : "text-[#ff6b6b]")}>
-            {delta.up ? <RiArrowUpLine aria-hidden className="size-3.5" /> : <RiArrowDownLine aria-hidden className="size-3.5" />}
-            {delta.text}
-            <span className="sr-only">{delta.up ? "рост" : "снижение"}</span>
-          </span>
-        )}
-        {delta && days && <span>vs пред. {days} дн.</span>}
-        {hint && <span>{hint}</span>}
-      </p>
-    </div>
+    <span className={cn("inline-flex items-center gap-1 font-semibold", up === goodWhenUp ? "text-good" : "text-bad")}>
+      <Icon aria-hidden className="size-4" />
+      <span className="sr-only">{up ? "Up" : "Down"}</span>
+      {formatNumber(Math.abs(change))}
+      {points ? " points" : "%"}
+    </span>
   );
 }
 
-/** Ranked list with proportional bars (one hue — the bars encode magnitude only). */
-export function RankList({
-  items,
-  total,
-  empty = "Пока нет данных",
-}: {
-  items: { label: string; detail?: string; views: number }[];
-  total: number;
-  empty?: string;
-}) {
-  if (items.length === 0) {
-    return <p className="py-6 text-center text-[13px] font-medium text-faint">{empty}</p>;
-  }
-  const max = Math.max(...items.map((item) => item.views));
+/** Number tile: label, value, change, and what exactly is counted. */
+export function StatSlab({ label, value, hint, children }: { label: string; value: string; hint: string; children: ReactNode }) {
+  return (
+    <Tilt className="slab flex min-w-0 flex-col p-4 sm:p-5">
+      <p className="font-semibold leading-tight text-soft">{label}</p>
+      <p className="mt-2 text-[34px] font-bold leading-none tracking-[-0.02em] sm:text-[40px]" style={{ "--z": "42px" }}>
+        {value}
+      </p>
+      <p className="mt-3 text-[15px]" style={{ "--z": "28px" }}>
+        {children}
+      </p>
+      <p className="mt-1 text-[14px] leading-snug text-faint">{hint}</p>
+    </Tilt>
+  );
+}
+
+const Empty = ({ children }: { children: ReactNode }) => <p className="text-faint">{children}</p>;
+
+/** Ranked list with proportional bars. One hue: the bars encode magnitude only. */
+export function RankList({ items, total, empty = "No data yet" }: { items: Ranked[]; total: number; empty?: string }) {
+  if (items.length === 0) return <Empty>{empty}</Empty>;
+  const max = Math.max(...items.map((item) => item.value));
 
   return (
     <ol className="flex flex-col gap-3">
       {items.map((item, index) => (
-        <li key={`${item.label}-${index}`} className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="min-w-0 truncate font-medium text-soft">
+        <li key={`${item.label}-${item.detail}-${index}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate">
               {item.label}
-              {item.detail && <span className="ml-1.5 text-xs text-faint">{item.detail}</span>}
+              {item.detail && item.detail !== item.label && <span className="ml-2 text-[14px] text-faint">{item.detail}</span>}
             </span>
-            <span className="shrink-0 tabular-nums text-muted">
-              <strong className="font-semibold text-fg">{number.format(item.views)}</strong>
-              {total > 0 && <span className="ml-1.5 text-xs text-faint">{Math.round((item.views / total) * 100)}%</span>}
+            <span className="shrink-0 tabular-nums">
+              <strong className="font-semibold">{formatNumber(item.value)}</strong>
+              {total > 0 && (
+                <span className="ml-2 inline-block w-9 text-right text-[14px] text-faint">
+                  {Math.round((item.value / total) * 100)}%
+                </span>
+              )}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-icon">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${(item.views / max) * 100}%` }} />
+          <div className="mt-1.5 h-1.5 rounded-r-[3px] bg-tile">
+            <div className="h-full rounded-r-[3px] bg-accent" style={{ width: `${(item.value / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -119,46 +99,87 @@ export function RankList({
   );
 }
 
-const visitTime = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: ANALYTICS_TIME_ZONE,
-});
+// Checked with the colour-blindness validator against the panel's background.
+const CHANNELS: { key: Channel; label: string; color: string }[] = [
+  { key: "direct", label: "Direct", color: "#f0574a" },
+  { key: "search", label: "Search", color: "#3f8ff0" },
+  { key: "social", label: "Social", color: "#c98a06" },
+  { key: "other", label: "Other sites", color: "#8f78f0" },
+];
 
-const DEVICE_LABEL: Record<string, string> = { desktop: "Компьютер", mobile: "Телефон", tablet: "Планшет" };
+/** Shares of all visits as one segmented bar with a legend that carries every number. */
+export function ChannelBar({ channels }: { channels: Record<Channel, number> }) {
+  const total = CHANNELS.reduce((sum, { key }) => sum + channels[key], 0);
+  if (total === 0) return <Empty>No visits yet</Empty>;
+  const share = (key: Channel) => Math.round((channels[key] / total) * 100);
 
-export function RecentVisits({
-  visits,
-}: {
-  visits: { id: number; at: string; path: string; location: string; device: string; browser: string; os: string; referrer: string | null }[];
-}) {
-  if (visits.length === 0) {
-    return <p className="py-6 text-center text-[13px] font-medium text-faint">Посещений пока нет</p>;
-  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-[13px]">
-        <thead className="text-xs text-faint">
-          <tr>
-            <th className="pb-2 pr-3 font-medium">Время</th>
-            <th className="pb-2 pr-3 font-medium">Страница</th>
-            <th className="pb-2 pr-3 font-medium">Откуда</th>
-            <th className="pb-2 pr-3 font-medium">Устройство</th>
-            <th className="pb-2 font-medium">Источник</th>
+    <div>
+      <div aria-hidden className="flex h-7 gap-[2px]">
+        {CHANNELS.filter(({ key }) => channels[key] > 0).map(({ key, label, color }) => (
+          <div
+            key={key}
+            title={`${label}: ${formatCount(channels[key], "visit")}, ${share(key)}%`}
+            className="min-w-[4px] rounded-[4px] transition-[filter] hover:brightness-125"
+            style={{ background: color, flexGrow: channels[key], flexBasis: 0 }}
+          />
+        ))}
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {CHANNELS.map(({ key, label, color }) => (
+          <div key={key} className="flex items-baseline gap-2.5">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-[2px]" style={{ background: color }} />
+            <dt className="text-muted">{label}</dt>
+            <dd className="ml-auto tabular-nums">
+              <strong className="font-semibold">{formatNumber(channels[key])}</strong>
+              <span className="ml-2 inline-block w-9 text-right text-[14px] text-faint">{share(key)}%</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+export function PagesTable({ pages }: { pages: PageRow[] }) {
+  if (pages.length === 0) return <Empty>No page views yet</Empty>;
+  const max = Math.max(...pages.map((page) => page.views));
+  return (
+    <div className="-mx-1 overflow-x-auto px-1">
+      <table className="w-full min-w-[680px] border-collapse text-left">
+        <thead className="text-[14px] text-faint">
+          <tr className="[&>th]:pb-2.5 [&>th]:font-medium [&>th:not(:first-child)]:pl-6 [&>th:not(:first-child)]:text-right">
+            <th>Page</th>
+            <th>Views</th>
+            <th>Visitors</th>
+            <th>Visits start here</th>
+            <th>Visits end here</th>
+            <th>Time on page</th>
           </tr>
         </thead>
-        <tbody className="text-soft">
-          {visits.map((visit) => (
-            <tr key={visit.id} className="border-t border-line">
-              <td className="whitespace-nowrap py-2 pr-3 tabular-nums text-muted">{visitTime.format(new Date(visit.at))}</td>
-              <td className="py-2 pr-3 font-medium text-fg">{visit.path}</td>
-              <td className="py-2 pr-3">{visit.location}</td>
-              <td className="whitespace-nowrap py-2 pr-3 text-muted">
-                {DEVICE_LABEL[visit.device] ?? visit.device} · {visit.browser}, {visit.os}
+        <tbody>
+          {pages.map((page) => (
+            <tr
+              key={page.path}
+              className="border-t border-line tabular-nums [&>td]:py-2.5 [&>td:not(:first-child)]:pl-6 [&>td:not(:first-child)]:text-right"
+            >
+              <td className="w-[38%]">
+                <span className="relative block max-w-[340px] overflow-hidden px-2.5 py-1">
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0 left-0 rounded-r-[4px] bg-accent/25"
+                    style={{ width: `${(page.views / max) * 100}%` }}
+                  />
+                  <a href={page.path} target="_blank" rel="noreferrer" className="relative block truncate font-mono text-[14px] hover:underline">
+                    {page.path}
+                  </a>
+                </span>
               </td>
-              <td className="py-2 text-muted">{visit.referrer ?? "прямой заход"}</td>
+              <td className="font-semibold">{formatNumber(page.views)}</td>
+              <td className="text-muted">{formatNumber(page.visitors)}</td>
+              <td className="text-muted">{formatNumber(page.entries)}</td>
+              <td className="text-muted">{formatNumber(page.exits)}</td>
+              <td className="text-muted">{page.seconds === null ? "–" : formatDuration(page.seconds)}</td>
             </tr>
           ))}
         </tbody>
@@ -167,4 +188,53 @@ export function RecentVisits({
   );
 }
 
-export { DEVICE_LABEL };
+const visitTime = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: ANALYTICS_TIME_ZONE,
+});
+
+export const DEVICE_LABEL: Record<string, string> = { desktop: "Computer", mobile: "Phone", tablet: "Tablet" };
+
+/** The latest visits, each with the pages in the order they were opened. */
+export function RecentVisits({ visits }: { visits: Visit[] }) {
+  if (visits.length === 0) return <Empty>No visits yet</Empty>;
+  return (
+    <ul>
+      {visits.map((visit) => {
+        const paths = visit.paths.slice(0, 5);
+        const more = visit.paths.length - paths.length;
+        return (
+          <li key={visit.id} className="grid gap-x-6 gap-y-1.5 border-t border-line py-3 first:border-0 first:pt-0 last:pb-0 md:grid-cols-[170px_minmax(0,1fr)_auto]">
+            <div>
+              <p className="font-semibold leading-snug">{visit.location}</p>
+              <time dateTime={visit.at} className="text-[14px] tabular-nums text-faint">
+                {visitTime.format(new Date(visit.at))}
+              </time>
+            </div>
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[14px]">
+              {paths.map((path, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  {i > 0 && <RiArrowRightLine aria-hidden className="size-3.5 text-accent" />}
+                  {path}
+                </li>
+              ))}
+              {more > 0 && <li className="text-faint">and {more} more</li>}
+            </ol>
+            <div className="text-[14px] text-muted md:text-right">
+              <p>
+                {DEVICE_LABEL[visit.device] ?? visit.device}, {visit.browser} on {visit.os}
+              </p>
+              <p className="text-faint">
+                {visit.referrer ? `from ${visit.referrer}` : "opened directly"}
+                {visit.paths.length > 1 && `, stayed ${formatDuration(visit.seconds)}`}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

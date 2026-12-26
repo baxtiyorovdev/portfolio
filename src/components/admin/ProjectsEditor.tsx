@@ -2,27 +2,22 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import {
-  RiAddLine,
-  RiArrowDownSLine,
-  RiBriefcase4Fill,
-  RiCloseLine,
-  RiDeleteBin6Line,
-  RiLockFill,
-} from "react-icons/ri";
+import { RiArrowDownSLine, RiDeleteBin6Line, RiLockFill } from "react-icons/ri";
 import { saveProjects } from "@/app/admin/actions";
+import { HOME_PROJECTS, projectColor, type LaptopParts, type Stop } from "@/lib/laptop/config";
 import { getProjectCategory } from "@/lib/portfolio";
 import type { Project } from "@/types";
 import { cn } from "@/lib/utils";
-import { AddButton, Field, MoveButtons, Panel, TextArea, TextInput, moveItem, replaceItem } from "./fields";
+import { AddButton, EditorLayout, Field, MoveButtons, Panel, RemoveButton, TextArea, TextInput, moveItem, replaceItem } from "./fields";
 import { ImageInput } from "./ImageInput";
+import { LaptopPreview } from "./LaptopPreview";
 import { SaveBar } from "./SaveBar";
 import { TagInput } from "./TagInput";
 import { useSectionForm } from "./useSectionForm";
 
 function newProject(projects: Project[]): Project {
   const id = Math.max(0, ...projects.map((project) => project.id)) + 1;
-  return { id, title: "Новый проект", description: "", image: "", gallery: [], technologies: [] };
+  return { id, title: "New project", description: "", image: "", gallery: [], technologies: [] };
 }
 
 /** Two-step delete: first click arms the button, second click confirms. */
@@ -33,14 +28,12 @@ function DeleteButton({ onConfirm, label }: { onConfirm: () => void; label: stri
       type="button"
       onClick={() => (armed ? onConfirm() : setArmed(true))}
       onBlur={() => setArmed(false)}
-      aria-label={armed ? `Подтвердить удаление: ${label}` : `Удалить: ${label}`}
-      className={cn(
-        "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] font-medium transition-colors",
-        armed ? "bg-[#ff6b6b] text-white" : "bg-icon text-soft hover:bg-button-hover hover:text-[#ff6b6b]",
-      )}
+      aria-label={armed ? `Confirm deleting ${label}` : `Delete ${label}`}
+      data-armed={armed || undefined}
+      className={cn("key small danger", !armed && "square")}
     >
       <RiDeleteBin6Line aria-hidden className="size-4" />
-      {armed && "Точно удалить?"}
+      {armed && "Delete?"}
     </button>
   );
 }
@@ -58,39 +51,41 @@ function ProjectFields({
 
   return (
     <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
-      <Field label="Название">
+      <Field label="Title">
         <TextInput value={project.title} onChange={(e) => onChange({ title: e.target.value })} />
       </Field>
-      <Field label="Ссылка на демо" hint="Необязательно">
+      <Field label="Demo link (optional)">
         <TextInput
+          type="url"
           value={project.link ?? ""}
           onChange={(e) => onChange({ link: e.target.value })}
-          placeholder="https://…"
+          placeholder="https://"
         />
       </Field>
-      <Field label="Краткое описание (карточка)" className="sm:col-span-2">
+      <Field label="Summary" className="sm:col-span-2">
         <TextArea value={project.description} onChange={(e) => onChange({ description: e.target.value })} rows={2} />
       </Field>
-      <Field label="Подробности (окно проекта)" className="sm:col-span-2">
+      <Field label="Details" hint="Shown when a visitor opens the project" className="sm:col-span-2">
         <TextArea value={project.details ?? ""} onChange={(e) => onChange({ details: e.target.value })} rows={3} />
       </Field>
-      <Field label="Ссылка на GitHub" hint="Необязательно">
+      <Field label="GitHub link (optional)">
         <TextInput
+          type="url"
           value={project.github ?? ""}
           onChange={(e) => onChange({ github: e.target.value })}
-          placeholder="https://github.com/…"
+          placeholder="https://github.com/"
         />
       </Field>
-      <label className="flex cursor-pointer items-center gap-3 self-end rounded-tile border border-line bg-surface px-3.5 py-3 text-sm font-medium text-soft">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end">
         <input
           type="checkbox"
           checked={Boolean(project.private)}
           onChange={(e) => onChange({ private: e.target.checked })}
-          className="size-4 accent-[#916ce7]"
+          className="size-5 accent-accent"
         />
-        Приватный проект (без кода и демо)
+        Private project, no code or demo
       </label>
-      <Field as="group" label="Технологии" className="sm:col-span-2">
+      <Field as="group" label="Technologies" className="sm:col-span-2">
         <TagInput
           value={project.technologies}
           onChange={(technologies) => onChange({ technologies })}
@@ -99,16 +94,16 @@ function ProjectFields({
         />
       </Field>
       <div className="sm:col-span-2">
-        <ImageInput label="Обложка" value={project.image} onChange={(image) => onChange({ image })} />
+        <ImageInput label="Cover, shown on the laptop" value={project.image} onChange={(image) => onChange({ image })} />
       </div>
 
-      <div role="group" aria-label="Галерея" className="flex flex-col gap-3 sm:col-span-2">
-        <span className="text-[13px] font-medium text-muted">Галерея (до 12 картинок)</span>
+      <div role="group" aria-label="Gallery" className="flex flex-col gap-4 sm:col-span-2">
+        <span className="text-[15px] font-semibold text-soft">Gallery, up to 12 images</span>
         {gallery.map((src, index) => (
-          <div key={index} className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
+          <div key={index} className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[240px] flex-1">
               <ImageInput
-                label={`Картинка ${index + 1}`}
+                label={`Image ${index + 1}`}
                 value={src}
                 onChange={(next) => onChange({ gallery: gallery.map((item, i) => (i === index ? next : item)) })}
               />
@@ -116,76 +111,119 @@ function ProjectFields({
             <MoveButtons
               index={index}
               length={gallery.length}
-              label={`картинка ${index + 1}`}
+              label={`image ${index + 1}`}
               onMove={(from, to) => onChange({ gallery: moveItem(gallery, from, to) })}
             />
-            <button
-              type="button"
+            <RemoveButton
+              label={`image ${index + 1}`}
               onClick={() => onChange({ gallery: gallery.filter((_, i) => i !== index) })}
-              aria-label={`Убрать картинку ${index + 1}`}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[8px] bg-icon text-soft transition-colors hover:text-[#ff6b6b]"
-            >
-              <RiCloseLine aria-hidden className="size-4" />
-            </button>
+            />
           </div>
         ))}
         {gallery.length < 12 && (
-          <AddButton onClick={() => onChange({ gallery: [...gallery, ""] })}>
-            <RiAddLine aria-hidden className="size-4" /> Добавить картинку
-          </AddButton>
+          <AddButton onClick={() => onChange({ gallery: [...gallery, ""] })}>Add image</AddButton>
         )}
       </div>
     </div>
   );
 }
 
-export function ProjectsEditor({ initial, techSuggestions }: { initial: Project[]; techSuggestions: string[] }) {
+const EMPTY_SCREEN: Stop = { id: "empty", kind: "home", label: "No projects", color: projectColor(0) };
+
+export function ProjectsEditor({
+  initial,
+  techSuggestions,
+  parts,
+}: {
+  initial: Project[];
+  techSuggestions: string[];
+  parts: LaptopParts;
+}) {
   const form = useSectionForm(initial, saveProjects);
   const projects = form.value;
   const [openId, setOpenId] = useState<number | null>(null);
+  const [shownId, setShownId] = useState<number | null>(projects[0]?.id ?? null);
+
+  const shown = Math.max(0, projects.findIndex((project) => project.id === shownId));
+  const stops = projects.length
+    ? projects.map(
+        (project, i): Stop => ({
+          id: String(project.id),
+          kind: "project",
+          label: project.title,
+          color: projectColor(i),
+          // The screen loads the cover through the image optimizer, which needs a complete address.
+          screen: { title: project.title, image: project.image || "/logo.jpg" },
+        }),
+      )
+    : [EMPTY_SCREEN];
 
   function add() {
     const project = newProject(projects);
     form.setValue([...projects, project]);
     setOpenId(project.id);
+    setShownId(project.id);
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <EditorLayout
+      preview={
+        <LaptopPreview
+          stops={stops}
+          parts={parts}
+          view="project"
+          index={shown}
+          label={projects.length ? `The laptop shows ${projects[shown].title}` : "The laptop without projects"}
+        >
+          {projects.length > 0 && (
+            <p className="text-center text-[15px] text-muted">
+              <strong className="font-semibold text-fg">{projects[shown].title}</strong>
+              {shown < HOME_PROJECTS ? `, number ${shown + 1} on the home page` : ", only on the Projects page"}
+            </p>
+          )}
+        </LaptopPreview>
+      }
+    >
       <Panel
-        icon={RiBriefcase4Fill}
-        title={`Проекты · ${projects.length}`}
-        description="Порядок здесь = порядок на сайте. Нажмите на проект, чтобы редактировать."
+        title={projects.length === 1 ? "1 project" : `${projects.length} projects`}
+        description="The order here is the order on the site. Open a project to edit it."
       >
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2.5">
           {projects.map((project, index) => {
             const open = openId === project.id;
             return (
-              <li key={project.id} className="overflow-hidden rounded-tile border border-line bg-tile">
-                <div className="flex items-center gap-3 p-2 pr-3">
+              <li
+                key={project.id}
+                className={cn("rounded-lg border transition-colors", index === shown ? "border-(--dot)" : "border-line")}
+                style={{ "--dot": projectColor(index) }}
+              >
+                <div className="flex flex-wrap items-center gap-3 p-2.5 sm:flex-nowrap">
                   <button
                     type="button"
-                    onClick={() => setOpenId(open ? null : project.id)}
+                    onClick={() => {
+                      setOpenId(open ? null : project.id);
+                      setShownId(project.id);
+                    }}
                     aria-expanded={open}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                    className="flex min-w-0 flex-1 basis-full cursor-pointer items-center gap-3.5 text-left sm:basis-0"
                   >
-                    <span className="relative h-11 w-16 shrink-0 overflow-hidden rounded-[8px] bg-icon">
+                    <span className="relative h-14 w-[92px] shrink-0 overflow-hidden rounded-[5px] border-t-[6px] border-(--dot) bg-surface">
                       {project.image && (
-                        <Image src={project.image} alt="" fill unoptimized sizes="64px" className="object-cover" />
+                        <Image src={project.image} alt="" fill unoptimized sizes="92px" className="object-cover object-top" />
                       )}
                     </span>
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-2 truncate text-sm font-semibold text-fg">
-                        {project.title || "Без названия"}
-                        {project.private && <RiLockFill aria-label="Приватный" className="size-3.5 text-faint" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-[18px] font-semibold leading-tight">
+                        <span className="truncate">{project.title || "Untitled"}</span>
+                        {project.private && <RiLockFill aria-label="Private" className="size-4 shrink-0 text-faint" />}
                       </span>
-                      <span className="block truncate text-xs font-medium text-faint">
-                        {getProjectCategory(project)} · {project.technologies.join(", ") || "нет технологий"}
+                      <span className="mt-0.5 block truncate text-[15px] text-faint">
+                        {project.technologies.join(", ") || getProjectCategory(project)}
                       </span>
                     </span>
                     <RiArrowDownSLine
                       aria-hidden
-                      className={cn("ml-auto size-5 shrink-0 text-faint transition-transform", open && "rotate-180")}
+                      className={cn("size-6 shrink-0 text-faint transition-transform", open && "rotate-180")}
                     />
                   </button>
                   <MoveButtons
@@ -210,12 +248,10 @@ export function ProjectsEditor({ initial, techSuggestions }: { initial: Project[
             );
           })}
         </ul>
-        <AddButton onClick={add}>
-          <RiAddLine aria-hidden className="size-4" /> Добавить проект
-        </AddButton>
+        <AddButton onClick={add}>Add project</AddButton>
       </Panel>
 
       <SaveBar dirty={form.dirty} pending={form.pending} status={form.status} onSave={form.save} />
-    </div>
+    </EditorLayout>
   );
 }

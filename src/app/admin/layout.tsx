@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { siteFonts } from "@/lib/fonts";
 
 export const metadata: Metadata = {
-  title: "Админ-панель",
+  title: "Admin",
   robots: { index: false, follow: false },
 };
 
 export default function AdminRootLayout({ children }: { children: ReactNode }) {
-  return children;
+  return <div className={`admin ${siteFonts}`}>{children}</div>;
 }

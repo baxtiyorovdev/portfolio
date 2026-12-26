@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { adminFont } from "@/lib/fonts";
 import { siteConfig } from "@/lib/site";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -84,7 +83,7 @@ export default async function RootLayout({
   const data = await getPortfolio();
   return (
     // The attribute tells Next.js to jump, not glide, when the route changes.
-    <html lang="en" className={adminFont} data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth">
       <body className="antialiased">
         <JsonLd data={buildSiteGraph(data)} />
         <PageViewTracker />

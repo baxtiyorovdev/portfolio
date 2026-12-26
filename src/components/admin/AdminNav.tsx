@@ -3,41 +3,41 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { IconType } from "react-icons";
-import {
-  RiBarChart2Fill,
-  RiBriefcase4Fill,
-  RiFileList3Line,
-  RiLayoutGridFill,
-  RiUserSmileFill,
-} from "react-icons/ri";
-import { cn } from "@/lib/utils";
+import { RiBarChart2Fill, RiFileList3Line, RiHome5Fill, RiMacbookLine, RiUserSmileFill } from "react-icons/ri";
+import { ADMIN_SECTIONS, type AdminSection } from "@/lib/admin-sections";
 
-const LINKS: { href: string; label: string; icon: IconType }[] = [
-  { href: "/admin", label: "Статистика", icon: RiBarChart2Fill },
-  { href: "/admin/profile", label: "Профиль", icon: RiUserSmileFill },
-  { href: "/admin/projects", label: "Проекты", icon: RiBriefcase4Fill },
-  { href: "/admin/resume", label: "Резюме", icon: RiFileList3Line },
-  { href: "/admin/home", label: "Главная", icon: RiLayoutGridFill },
-];
+const ICONS: Record<AdminSection, IconType> = {
+  analytics: RiBarChart2Fill,
+  profile: RiUserSmileFill,
+  projects: RiMacbookLine,
+  resume: RiFileList3Line,
+  home: RiHome5Fill,
+};
 
+/** A column of keys beside the page; on small screens a row of keys at the bottom. */
 export function AdminNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Разделы админки" className="flex gap-1 overflow-x-auto lg:flex-col">
-      {LINKS.map(({ href, label, icon: Icon }) => {
-        const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+    <nav
+      aria-label="Admin sections"
+      className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-canvas px-2 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 lg:static lg:flex-col lg:justify-start lg:gap-1.5 lg:border-0 lg:bg-transparent lg:p-0"
+    >
+      {(Object.keys(ADMIN_SECTIONS) as AdminSection[]).map((key) => {
+        const { href, label, color } = ADMIN_SECTIONS[key];
+        const Icon = ICONS[key];
+        const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
         return (
           <Link
-            key={href}
+            key={key}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex min-h-10 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium transition-colors",
-              active ? "bg-primary text-white" : "text-muted hover:bg-tile hover:text-fg",
-            )}
+            className="nav-link max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:py-0.5 max-lg:text-[12px]"
+            style={{ "--accent": color }}
           >
-            <Icon aria-hidden className="size-[18px] shrink-0" />
+            <span className="key">
+              <Icon aria-hidden className="size-[18px]" />
+            </span>
             {label}
           </Link>
         );

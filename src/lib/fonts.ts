@@ -1,6 +1,6 @@
-import { Barlow, JetBrains_Mono, Manrope } from "next/font/google";
+import { Barlow, JetBrains_Mono } from "next/font/google";
 
-/** Public site: Barlow for text, JetBrains Mono for buttons and technical labels. */
+/** Barlow for text, JetBrains Mono for buttons and technical labels. */
 const barlow = Barlow({
   subsets: ["latin"],
   variable: "--font-barlow",
@@ -14,13 +14,3 @@ const mono = JetBrains_Mono({
   weight: ["500"],
 });
 export const siteFonts = `${barlow.variable} ${mono.variable}`;
-
-/** Admin panel. Not preloaded: public pages never use it. */
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-manrope",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-  preload: false,
-});
-export const adminFont = manrope.variable;

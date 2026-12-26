@@ -1,6 +1,8 @@
-import { RiDatabase2Line, RiErrorWarningFill, RiInformationFill } from "react-icons/ri";
+import type { ReactNode } from "react";
+import { RiErrorWarningFill, RiInformationFill } from "react-icons/ri";
+import { ADMIN_SECTIONS, type AdminSection } from "@/lib/admin-sections";
 
-const updatedFormat = new Intl.DateTimeFormat("ru-RU", {
+const updatedFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
   hour: "2-digit",
@@ -8,42 +10,55 @@ const updatedFormat = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "Asia/Tashkent",
 });
 
-/** Page title for admin sections, plus where the content is coming from. */
-export function AdminHeader({
-  title,
+/** Frame of one admin section: sets its colour and shows its title and content source. */
+export function AdminPage({
+  section,
   description,
   source,
   updatedAt,
+  actions,
+  children,
 }: {
-  title: string;
+  section: AdminSection;
   description?: string;
   source?: "database" | "defaults" | "no-database";
   updatedAt?: Date | null;
+  actions?: ReactNode;
+  children: ReactNode;
 }) {
+  const { label, color } = ADMIN_SECTIONS[section];
   return (
-    <header className="flex flex-col gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">{title}</h1>
-        {description && <p className="mt-1 text-sm font-medium text-muted">{description}</p>}
-      </div>
+    <div className="flex flex-col gap-6" style={{ "--accent": color }}>
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div>
+          <h1 className="text-[40px] font-bold leading-none tracking-[-0.015em] sm:text-[48px]">{label}</h1>
+          {description && <p className="mt-2.5 max-w-[62ch] text-muted">{description}</p>}
+          {source === "database" && updatedAt && (
+            <p className="mt-1 text-[15px] text-faint">Last saved {updatedFormat.format(updatedAt)}, Tashkent time</p>
+          )}
+        </div>
+        {actions}
+      </header>
       {source === "no-database" && (
-        <p className="flex items-start gap-2.5 rounded-tile border border-[#e8b04b]/30 bg-[#e8b04b]/10 px-4 py-3 text-[13px] font-medium text-[#f0c774]">
-          <RiErrorWarningFill aria-hidden className="mt-0.5 size-4 shrink-0" />
-          База данных не подключена — изменения нельзя сохранить. Задайте DATABASE_URL (см. README → «Админ-панель»).
-        </p>
+        <Notice icon={<RiErrorWarningFill aria-hidden className="mt-0.5 size-5 shrink-0 text-warn" />}>
+          The database is not connected, so changes can’t be saved. Set DATABASE_URL (see “Admin panel” in the README).
+        </Notice>
       )}
       {source === "defaults" && (
-        <p className="flex items-start gap-2.5 rounded-tile border border-primary/30 bg-primary/10 px-4 py-3 text-[13px] font-medium text-[#c4b0f3]">
-          <RiInformationFill aria-hidden className="mt-0.5 size-4 shrink-0" />
-          Сейчас сайт показывает контент из кода. Первое сохранение перенесёт его в базу данных.
-        </p>
+        <Notice icon={<RiInformationFill aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" />}>
+          The site is showing the content from the code. Your first save copies everything into the database.
+        </Notice>
       )}
-      {source === "database" && updatedAt && (
-        <p className="flex items-center gap-2 text-xs font-medium text-faint">
-          <RiDatabase2Line aria-hidden className="size-3.5" />
-          Контент из базы · обновлён {updatedFormat.format(updatedAt)}
-        </p>
-      )}
-    </header>
+      {children}
+    </div>
+  );
+}
+
+export function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-3 rounded-lg bg-tile px-4 py-3 text-soft">
+      {icon}
+      <span>{children}</span>
+    </p>
   );
 }

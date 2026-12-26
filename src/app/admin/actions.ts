@@ -27,7 +27,7 @@ export type LoginState = { error?: string };
 
 export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
   if (!isAdminConfigured()) {
-    return { error: "Админка не настроена: задайте ADMIN_PASSWORD и ADMIN_SESSION_SECRET (≥ 32 символов)." };
+    return { error: "The admin panel is not set up: set ADMIN_PASSWORD and ADMIN_SESSION_SECRET (32 characters or more)." };
   }
 
   const db = getDb();
@@ -40,7 +40,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
       .from(schema.loginAttempts)
       .where(and(eq(schema.loginAttempts.ipHash, ipHash), gt(schema.loginAttempts.createdAt, windowStart)));
     if (failures >= MAX_FAILED_ATTEMPTS) {
-      return { error: `Слишком много попыток. Попробуйте через ${LOCKOUT_MINUTES} минут.` };
+      return { error: `Too many attempts. Try again in ${LOCKOUT_MINUTES} minutes.` };
     }
   }
 
@@ -52,7 +52,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
       await db.delete(schema.loginAttempts).where(lt(schema.loginAttempts.createdAt, new Date(Date.now() - 86_400_000)));
     }
     await new Promise((resolve) => setTimeout(resolve, 600)); // slow down guessing
-    return { error: "Неверный пароль." };
+    return { error: "Wrong password." };
   }
 
   if (db) await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.ipHash, ipHash));
@@ -75,23 +75,23 @@ export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: str
 type Labels = { fields: Record<string, string>; item: string };
 
 const ABOUT_LABELS: Labels = {
-  item: "№",
+  item: "Item",
   fields: {
-    name: "Имя",
-    title: "Должность",
-    description: "Описание",
-    about_job: "Что ищу",
-    image: "Фото для поисковиков",
-    avatar: "Аватар",
-    tag: "Короткий тег",
-    roles: "Роли",
-    timezone: "Часовой пояс",
-    languages: "Языки",
-    social: "Контакты",
+    name: "Name",
+    title: "Job title",
+    description: "Description",
+    about_job: "What you are looking for",
+    image: "Photo for search and social",
+    avatar: "Avatar",
+    tag: "Short tag",
+    roles: "Roles",
+    timezone: "Time zone",
+    languages: "Languages",
+    social: "Contacts",
     email: "Email",
-    phone: "Телефон",
-    location: "Местоположение",
-    experience: "Опыт",
+    phone: "Phone",
+    location: "Location",
+    experience: "Experience",
     telegram: "Telegram",
     github: "GitHub",
     instagram: "Instagram",
@@ -99,43 +99,43 @@ const ABOUT_LABELS: Labels = {
 };
 
 const PROJECT_LABELS: Labels = {
-  item: "Проект",
+  item: "Project",
   fields: {
-    title: "Название",
-    description: "Краткое описание",
-    details: "Подробности",
-    image: "Обложка",
-    gallery: "Галерея",
-    link: "Ссылка на демо",
+    title: "Title",
+    description: "Summary",
+    details: "Details",
+    image: "Cover",
+    gallery: "Gallery",
+    link: "Demo link",
     github: "GitHub",
-    technologies: "Технологии",
+    technologies: "Technologies",
   },
 };
 
 const RESUME_LABELS: Labels = {
-  item: "№",
+  item: "Item",
   fields: {
-    skills: "Навыки",
-    education: "Образование",
-    developer_education: "Курсы",
-    name: "Навык",
-    level: "Уровень",
-    place: "Учебное заведение",
-    period: "Период",
-    degree: "Степень",
+    skills: "Skills",
+    education: "Schools",
+    developer_education: "Courses",
+    name: "Skill",
+    level: "Level",
+    place: "Place",
+    period: "Period",
+    degree: "Degree",
   },
 };
 
 const HOME_LABELS: Labels = {
-  item: "№",
+  item: "Item",
   fields: {
-    featuredStack: "Основной стек",
-    services: "Услуги",
-    workflow: "Этапы работы",
-    name: "Название",
-    icon: "Иконка",
-    title: "Этап",
-    description: "Описание",
+    featuredStack: "Main stack",
+    services: "Services",
+    workflow: "How you work",
+    name: "Name",
+    icon: "Icon",
+    title: "Step",
+    description: "Description",
   },
 };
 
@@ -143,7 +143,7 @@ function describePath(path: PropertyKey[], labels: Labels): string {
   const parts = path.map((segment) =>
     typeof segment === "number" ? `${labels.item} ${segment + 1}` : (labels.fields[String(segment)] ?? String(segment)),
   );
-  return parts.join(" › ") || "Раздел";
+  return parts.join(" › ") || "Section";
 }
 
 async function runSave(save: () => Promise<void>, labels: Labels): Promise<SaveResult> {
@@ -154,12 +154,12 @@ async function runSave(save: () => Promise<void>, labels: Labels): Promise<SaveR
     if (error instanceof ZodError) {
       return {
         ok: false,
-        error: "Проверьте поля — есть ошибки.",
+        error: "Some fields need fixing.",
         issues: error.issues.slice(0, 8).map((issue) => `${describePath(issue.path, labels)}: ${issue.message}`),
       };
     }
     console.error("[admin] Save failed:", error);
-    return { ok: false, error: error instanceof Error ? error.message : "Не удалось сохранить." };
+    return { ok: false, error: error instanceof Error ? error.message : "The changes couldn’t be saved." };
   }
 }
 

@@ -12,7 +12,7 @@ A personal portfolio built with **Next.js (App Router)**, **TypeScript**, **thre
 - **CSS** — public pages in `src/app/(site)/site.css`; **Tailwind CSS v4** in the admin panel
 - **Postgres** (Neon) via **Drizzle ORM** — editable content and visit analytics
 - **Vercel Blob** — image uploads from the admin panel
-- **next/font** (Barlow, JetBrains Mono; Manrope in the admin panel) and **next/image**; icons from `react-icons` (admin panel)
+- **next/font** (Barlow, JetBrains Mono) and **next/image**; icons from `react-icons` (admin panel)
 
 ## Design notes
 
@@ -164,8 +164,8 @@ Variables only apply to new deployments: **Deployments** → latest → **⋯ �
 - [ ] Home, `/projects`, `/resume`, `/contact` load on the domain; `www` redirects to the apex
 - [ ] `/admin` redirects to the login page when signed out; wrong passwords show an error
 - [ ] Saving in the admin panel updates the public page within seconds
-- [ ] Image upload works (Profile → Avatar → **Загрузить**)
-- [ ] Open the site from your phone (while logged out) → **Статистика** shows the visit with
+- [ ] Image upload works (Profile → Avatar → **Upload**)
+- [ ] Open the site from your phone (while logged out) → **Analytics** shows the visit with
       country, region and city
 - [ ] Contact form message arrives in Telegram
 - [ ] `https://baxtiyorov.dev/sitemap.xml` and `/robots.txt` open
@@ -212,14 +212,14 @@ Changing `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` signs every admin session ou
 
 | Symptom | Cause → fix |
 | --- | --- |
-| Login page says «Админка ещё не настроена» | `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` missing, or the secret is shorter than 32 chars → set them and redeploy |
-| Banner «База данных не подключена» | `DATABASE_URL` missing in this environment → connect Neon to it and redeploy |
+| Login page says “The admin panel is not set up yet” | `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` missing, or the secret is shorter than 32 chars → set them and redeploy |
+| Banner “The database is not connected” | `DATABASE_URL` missing in this environment → connect Neon to it and redeploy |
 | Saving fails with `relation "site_content" does not exist` | Tables not created → step 7 (`npm run db:push`) |
 | Upload button disabled | Blob not connected, or connected with a custom prefix → reconnect with prefix `BLOB`, redeploy |
 | Upload error mentioning OIDC | Enable OIDC for the project (Settings → Security) and redeploy; locally re-run `vercel env pull` (the OIDC token expires after ~12 h) |
-| Stats show «Неизвестно» for location | Normal locally — country/region/city come from Vercel's geo headers and only exist on Vercel |
+| Analytics shows “Unknown” for location | Normal locally — country/region/city come from Vercel's geo headers and only exist on Vercel |
 | No visits recorded | Your own visits while logged in aren't counted; neither are bots or browsers with Do Not Track / GPC |
-| «Слишком много попыток» on login | 5 failed attempts in 15 minutes → wait, or run `DELETE FROM login_attempts;` in Neon's SQL editor |
+| “Too many attempts” on login | 5 failed attempts in 15 minutes → wait, or run `DELETE FROM login_attempts;` in Neon's SQL editor |
 | Contact form: "Contact service is not configured." | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` missing → add and redeploy |
 | A `NEXT_PUBLIC_*` change has no effect | It's inlined at build time → redeploy |
 
@@ -228,7 +228,18 @@ Changing `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` signs every admin session ou
 ## Admin panel (`/admin`)
 
 Edit all site content (profile, projects with image uploads, resume, home page) and see
-visit statistics — views, visitors, countries, regions/cities, pages, referrers, devices.
+visit statistics. It shares the look of the public site, with one colour per section.
+
+- **Analytics** for 7, 30, 90 days or a year, compared with the period before: views and
+  visitors, pages per visit, visit length, single-page visits, share of visitors who opened
+  Contact, a globe of countries, activity by weekday and hour, traffic channels, cities, pages
+  (entries, exits, time on page), devices, and the path of the latest visits. **CSV** downloads
+  the page views of the selected period (`/api/admin/export`).
+- A **visit** is a run of page views by one visitor with pauses under 30 minutes. Its length is
+  the time from the first to the last page opened, because nothing is measured after that.
+- **Live 3D previews** in Projects, Resume and Home page use the same laptop model as the public
+  page, so you see keys, modules, battery cells and screenshots before saving. Ctrl/⌘ + S saves.
+- Without WebGL the globe is hidden, the weekly chart becomes a table and the forms work as usual.
 
 - Content is one JSON document in `site_content`, validated with zod on every save
   (`src/lib/content-schema.ts`). Until the first save — or without `DATABASE_URL` — the site
@@ -266,8 +277,9 @@ Off-site steps that matter most for ranking on "Baxtiyorov Shaxriyor" / "baxtiyo
 ```
 src/
   app/                 # routes: / · /projects · /resume · /contact · 404 · api/contact · api/track
-    admin/             # login, (panel)/ stats · profile · projects · resume · home, server actions
+    admin/             # login, (panel)/ analytics · profile · projects · resume · home, server actions
     api/admin/upload/  # Vercel Blob upload tokens / presigned URLs
+    api/admin/export/  # page views as CSV
     (site)/            # public pages, their layout and site.css
     layout.tsx         # metadata, JSON-LD, analytics beacon
     globals.css        # Tailwind + admin design tokens
@@ -279,7 +291,8 @@ src/
   data/portfolioData.ts  # default content (used until the first admin save)
   db/                  # Drizzle schema + Postgres client
   lib/                 # content loading, auth, analytics, site config, helpers
-    laptop/            # three.js: config, model (geometry), screen (display), scene (scroll, loop)
+    laptop/            # three.js: config, model (geometry), pose, screen (display), scene (scroll, loop)
+    admin3d/           # three.js in the admin panel: globe, weekly skyline, laptop preview, world map
   middleware.ts        # protects /admin and /api/admin
   types/
 drizzle.config.ts      # used by npm run db:push / db:studio

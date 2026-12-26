@@ -1,4 +1,4 @@
-import { AdminHeader } from "@/components/admin/AdminHeader";
+import { AdminPage } from "@/components/admin/AdminHeader";
 import { HomeForm } from "@/components/admin/HomeForm";
 import { requireAdmin } from "@/lib/admin-session";
 import { getPortfolioForAdmin } from "@/lib/content";
@@ -8,17 +8,11 @@ export default async function HomeAdminPage() {
   const { data, source, updatedAt } = await getPortfolioForAdmin();
 
   return (
-    <>
-      <AdminHeader
-        title="Главная"
-        description="Основной стек, услуги и этапы работы."
-        source={source}
-        updatedAt={updatedAt}
-      />
+    <AdminPage section="home" description="Work steps, main stack and services." source={source} updatedAt={updatedAt}>
       <HomeForm
         initial={{ featuredStack: data.featuredStack, services: data.services, workflow: data.workflow }}
-        skillNames={data.resume.skills.map((skill) => skill.name)}
+        resume={data.resume}
       />
-    </>
+    </AdminPage>
   );
 }

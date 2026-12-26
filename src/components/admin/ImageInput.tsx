@@ -40,7 +40,7 @@ export function ImageInput({
       onChange(blob.url);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "";
-      setError(message || "Не удалось загрузить файл.");
+      setError(message || "The file couldn’t be uploaded.");
     } finally {
       setProgress(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -50,12 +50,12 @@ export function ImageInput({
   const previewable = value.startsWith("/") || value.startsWith("https://");
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-muted">{label}</span>
+    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[15px] font-semibold text-soft">{label}</span>
       <div className="flex gap-3">
-        <span className="relative grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-tile border border-line bg-surface text-faint">
+        <span className="relative grid size-[92px] shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-surface text-faint">
           {previewable ? (
-            <Image src={value} alt="" fill unoptimized sizes="72px" className="object-cover" />
+            <Image src={value} alt="" fill unoptimized sizes="92px" className="object-cover" />
           ) : (
             <RiImageLine aria-hidden className="size-6" />
           )}
@@ -65,22 +65,26 @@ export function ImageInput({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder="/images/example.png"
-            aria-label={`${label} — путь`}
+            aria-label={`${label}: path`}
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={progress !== null || mode === "none"}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-[8px] bg-icon px-3 text-[13px] font-medium text-soft transition-colors hover:bg-button-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+              className="key small"
             >
-              <RiUploadCloud2Line aria-hidden className="size-4 text-primary" />
-              {progress !== null ? `Загрузка… ${progress}%` : "Загрузить"}
+              <RiUploadCloud2Line aria-hidden className="size-4" />
+              {progress !== null ? `Uploading ${progress}%` : "Upload"}
             </button>
             {mode === "none" && !error && (
-              <span className="text-xs font-medium text-faint">Загрузка появится после подключения Vercel Blob</span>
+              <span className="text-[14px] text-faint">Connect Vercel Blob to upload files</span>
             )}
-            {error && <span className="text-xs font-medium text-[#ff6b6b]">{error}</span>}
+            {error && (
+              <span role="alert" className="text-[14px] text-bad">
+                {error}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -89,6 +93,7 @@ export function ImageInput({
         type="file"
         accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
         className="hidden"
+        tabIndex={-1}
         onChange={(event) => onFile(event.target.files?.[0])}
       />
     </div>

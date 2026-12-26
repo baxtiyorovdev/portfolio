@@ -1,4 +1,4 @@
-import { AdminHeader } from "@/components/admin/AdminHeader";
+import { AdminPage } from "@/components/admin/AdminHeader";
 import { ResumeForm } from "@/components/admin/ResumeForm";
 import { requireAdmin } from "@/lib/admin-session";
 import { getPortfolioForAdmin } from "@/lib/content";
@@ -8,14 +8,13 @@ export default async function ResumeAdminPage() {
   const { data, source, updatedAt } = await getPortfolioForAdmin();
 
   return (
-    <>
-      <AdminHeader
-        title="Резюме"
-        description="Навыки, образование и курсы — страница /resume, клавиши и батарея 3D-ноутбука на главной."
-        source={source}
-        updatedAt={updatedAt}
-      />
-      <ResumeForm initial={data.resume} />
-    </>
+    <AdminPage
+      section="resume"
+      description="Skills, schools and courses for the Resume page and the 3D laptop."
+      source={source}
+      updatedAt={updatedAt}
+    >
+      <ResumeForm initial={data.resume} workflow={data.workflow} />
+    </AdminPage>
   );
 }
