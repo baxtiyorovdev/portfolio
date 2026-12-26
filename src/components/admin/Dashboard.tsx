@@ -4,7 +4,7 @@ import { RiArrowDownLine, RiArrowRightLine, RiArrowUpLine } from "react-icons/ri
 import { formatCount, formatDuration, formatNumber } from "@/lib/admin-format";
 import { ANALYTICS_TIME_ZONE, RANGES, type Channel, type PageRow, type Range, type Ranked, type Visit } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
-import { Tilt } from "./Tilt";
+import { Tilt } from "@/components/Tilt";
 
 /** Date range presets: the one filter that scopes everything below it. */
 export function RangeTabs({ active }: { active: Range }) {

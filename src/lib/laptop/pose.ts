@@ -36,6 +36,7 @@ export const POSES: Record<Exclude<StopKind, "project">, Pose> = {
     base: -1.8, battery: -1.25, board: -0.6, keys: 0.42, lift: 0.45, shell: 0.7,
     glowBattery: 1, glowBoard: 1, glowKeys: 1, tags: 1,
   },
+  about: { ...REST, yaw: -0.42, pitch: 0.2 },
   skills: { ...REST, yaw: -0.2, pitch: 0.92, lid: 1.62, glowKeys: 1, glowPanel: 0 },
   // The closed upper half is lifted off to show what is inside.
   process: {

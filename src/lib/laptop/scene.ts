@@ -137,9 +137,14 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   let height = 0;
   let small = false;
   let centers: number[] = [];
+  /** Where the sections end on the page, and how much page (map, footer) slides over the stage after that. */
+  let end = 0;
+  let tail = 0;
   /** Lowered on slow devices, see watchSpeed. */
   let quality = 1;
   let placements: Placement[] = stops.map(() => ({ x: 0, y: 0, scale: 1 }));
+  /** The last stop once the page is scrolled to its very end. */
+  let docked: Placement = placements[count - 1];
   const pixelRatio = () => Math.max(1, Math.min(devicePixelRatio, 2) * quality);
 
   function measure() {
@@ -158,16 +163,20 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
       return section.getBoundingClientRect().top + scrollY + (i === count - 1 ? Math.min(half, view / 2) : half);
     });
 
+    end = stage.parentElement!.getBoundingClientRect().bottom + scrollY;
+    // On small screens the stage scrolls away with its sections, so nothing covers it.
+    tail = small ? 0 : Math.max(0, document.documentElement.scrollHeight - end);
+
     camera.aspect = width / height;
     // On wide screens the optical axis goes through the area beside the text.
     if (small) camera.clearViewOffset();
     else camera.setViewOffset(width, height, -width * 0.165, 0, width, height);
     camera.updateProjectionMatrix();
-    placements = frameStops();
+    frameStops();
   }
 
-  /** The part of the stage the laptop may use at a stop, in pixels. */
-  function freeArea(index: number) {
+  /** The part of the stage the laptop may use at a stop, in pixels. `covered` is hidden at the bottom. */
+  function freeArea(index: number, covered = 0) {
     if (small) return { left: 14, right: width - 14, top: 14, bottom: height - 14 };
     const text = sections[index].firstElementChild!.getBoundingClientRect();
     // Leader labels on the first screen need room on both sides.
@@ -176,7 +185,8 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
       left: text.right - stage.getBoundingClientRect().left + (labels ? 124 : 36),
       right: width - (labels ? 178 : 76),
       top: HEADER_HEIGHT + 14,
-      bottom: height - 28,
+      // Never less than a thumbnail, even in a very low window.
+      bottom: Math.max(HEADER_HEIGHT + 90, height - covered - 28),
     };
     // Don't let the laptop fill the window edge to edge on large monitors.
     const spare = Math.max(0, (area.bottom - area.top) * 0.08);
@@ -187,19 +197,20 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
    * Finds, for every stop, the largest placement that keeps the whole laptop
    * inside the free area, whichever way the pointer turns it.
    */
-  function frameStops(): Placement[] {
+  function frameStops() {
     const saved = { pose: { ...pose }, parts: loose.map((item) => item.o) };
     const pixelsPerUnit = height / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360) * CAMERA_DISTANCE);
     camera.updateMatrixWorld();
 
-    const result = stops.map((stop, i): Placement => {
+    const fit = (i: number, covered = 0): Placement => {
+      const stop = stops[i];
       Object.assign(pose, path[i]);
       model.keys.forEach((key) => (key.o = Number(stop.kind === "skills")));
       model.modules.forEach((chip) => (chip.o = Number(stop.kind === "process")));
       model.cells.forEach((cell) => (cell.o = Number(stop.kind === "education")));
       arrangeParts(model, pose, 1, 0);
       const points = outline(model.root);
-      const area = freeArea(i);
+      const area = freeArea(i, covered);
       const place = { x: 0, y: 0, scale: 1 };
 
       // Perspective makes this slightly non-linear, so close in on it in a few steps.
@@ -236,12 +247,15 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
         place.x += ((area.left + area.right) / 2 - centerX) / pixelsPerUnit;
         place.y -= ((area.top + area.bottom) / 2 - centerY) / pixelsPerUnit;
       }
+      // The badge takes the laptop's place here, so it waits outside the window.
+      if (stop.kind === "about" && !small) place.x += (width - area.left + 80) / pixelsPerUnit;
       return place;
-    });
+    };
+    placements = stops.map((_, i) => fit(i));
+    docked = tail > 0 ? fit(count - 1, tail) : placements[count - 1];
 
     Object.assign(pose, saved.pose);
     loose.forEach((item, i) => (item.o = saved.parts[i]));
-    return result;
   }
 
   /** Scroll position as a fractional stop index; the laptop rests around each section's centre. */
@@ -301,6 +315,7 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
   const ruler = [...stage.querySelectorAll<HTMLElement>("[data-rule] a")];
   const drawLeaders = createLeaders(stage, model.anchors, camera);
   const accent = new THREE.Color();
+  const panelColor = new THREE.Color();
   const skillsColor = new THREE.Color(COLORS.skills);
   const boardColor = new THREE.Color(COLORS.process);
   const batteryColor = new THREE.Color(COLORS.education);
@@ -339,9 +354,14 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     const to = placements[Math.min(count - 1, i + 1)];
     const t = position - i;
     const eased = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
-    const mix = (a: number, b: number) => a + (b - a) * eased;
-    tilt.position.set(mix(from.x, to.x), mix(from.y, to.y) + Math.sin(time * 0.9) * 0.05, 0);
-    tilt.scale.setScalar(mix(from.scale, to.scale));
+    // The map or footer sliding in from below pushes the laptop up instead of cutting it off.
+    const dock = tail > 0 ? Math.min(1, Math.max(0, (scrollY + innerHeight - end) / tail)) : 0;
+    const mix = (key: keyof Placement) => {
+      const value = from[key] + (to[key] - from[key]) * eased;
+      return value + (docked[key] - value) * dock;
+    };
+    tilt.position.set(mix("x"), mix("y") + Math.sin(time * 0.9) * 0.05, 0);
+    tilt.scale.setScalar(mix("scale"));
   }
 
   function applyColors() {
@@ -353,7 +373,9 @@ export function createLaptop({ stage, canvas, sections, stops, parts, font }: La
     tint(lines.board, boardColor, pose.glowBoard);
     tint(lines.battery, batteryColor, pose.glowBattery);
     // On the first screen the display already wears the colour of the section it leads to.
-    tint(lines.panel, firstProject > 0 && position < 1 ? colors[firstProject] : accent, pose.glowPanel);
+    if (firstProject > 0 && position < 1) panelColor.copy(colors[firstProject]).lerp(colors[1], position);
+    else panelColor.copy(accent);
+    tint(lines.panel, panelColor, pose.glowPanel);
     model.lamp.color.copy(accent);
     model.lamp.intensity = 10 * pose.glowPanel;
     glow.material.color.copy(accent);

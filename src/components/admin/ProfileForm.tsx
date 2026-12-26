@@ -1,9 +1,9 @@
 "use client";
 
 import { saveAbout } from "@/app/admin/actions";
+import { IdCard } from "@/components/IdCard";
 import type { About, SocialLinks } from "@/types";
 import { EditorLayout, Field, Panel, TextArea, TextInput } from "./fields";
-import { IdCard } from "./IdCard";
 import { ImageInput } from "./ImageInput";
 import { SaveBar } from "./SaveBar";
 import { TagInput } from "./TagInput";
@@ -16,7 +16,7 @@ export function ProfileForm({ initial }: { initial: About }) {
   const setSocial = (patch: Partial<SocialLinks>) => set({ social: { ...about.social, ...patch } });
 
   return (
-    <EditorLayout preview={<IdCard about={about} />}>
+    <EditorLayout preview={<IdCard about={about} draft />}>
       <Panel title="About you" description="Name, job title and texts on the home page and in the resume.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name">

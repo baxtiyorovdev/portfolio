@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IdCard } from "@/components/IdCard";
 import { ContactPanel } from "@/components/contact/ContactPanel";
 import { LaptopStage } from "@/components/laptop/LaptopStage";
 import { ProjectLinks } from "@/components/projects/ProjectLinks";
@@ -28,6 +29,8 @@ export const metadata: Metadata = {
 };
 
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? text;
+/** What the first screen leaves out. */
+const otherSentences = (text: string) => text.slice(firstSentence(text).length).trim();
 
 export default async function Home() {
   const data = await getPortfolio();
@@ -38,6 +41,7 @@ export default async function Home() {
   // One stop per section; the laptop has a pose for each.
   const stops: Stop[] = [
     { id: "home", kind: "home", label: about.name, color: COLORS.home },
+    { id: "about", kind: "about", label: "About me", color: COLORS.about },
     ...projects.map((project, i): Stop => ({
       id: i ? `project-${project.id}` : "projects",
       kind: "project",
@@ -84,11 +88,23 @@ export default async function Home() {
           </div>
         </section>
 
+        <section data-stop id="about" className="stop about" style={{ "--accent": COLORS.about }}>
+          <div>
+            <h2>About me</h2>
+            {otherSentences(about.description) && <p>{otherSentences(about.description)}</p>}
+            <p>{about.about_job}</p>
+            <TagList items={about.roles} />
+          </div>
+          <div>
+            <IdCard about={about} />
+          </div>
+        </section>
+
         {projects.map((project, i) => (
           <section
             key={project.id}
             data-stop
-            id={stops[i + 1].id}
+            id={stops[i + 2].id}
             className="stop"
             style={{ "--accent": projectColor(i) }}
           >

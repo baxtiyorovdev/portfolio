@@ -8,6 +8,7 @@ const BAR = 64;
 
 const GLYPHS: Partial<Record<StopKind, string>> = {
   home: "</>",
+  about: ":)",
   skills: "{ ; }",
   process: ">_",
   education: "[ + ]",

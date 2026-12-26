@@ -19,6 +19,8 @@ html:has(.site) {
   --header: 64px;
   --gutter: max(4vw, 20px);
   --mono: var(--font-mono-site), ui-monospace, monospace;
+  /* For .key and other pieces shared with the admin panel (globals.css). */
+  --font-mono: var(--mono);
 
   min-height: 100dvh;
   display: flex;
@@ -368,6 +370,30 @@ html:has(.site) {
     padding-top: 16svh;
   }
 
+  /* --- About: the badge takes the laptop's place --- */
+  .about {
+    gap: 36px;
+  }
+  .about > div + div {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .about .id-badge {
+    overflow: visible;
+  }
+  .about .halftone {
+    inset: -40px 0;
+    mask-image: radial-gradient(closest-side, #000, transparent);
+  }
+  /* The strap comes down from above and fades out instead of ending in mid-air. */
+  .about .strap {
+    height: calc(72px + 18svh);
+    margin-top: -18svh;
+    background: none;
+    border-image: linear-gradient(transparent, var(--accent) 60%) 1;
+  }
+
   /* --- Contact --- */
   .direct a {
     display: flex;
@@ -425,13 +451,17 @@ html:has(.site) {
   .map {
     position: relative;
     z-index: 3;
+    /* Not fully opaque on purpose: Chrome skips drawing what an opaque block hides, and for
+       the WebGL canvas it drops the wrong end, which cut off the top of the laptop. */
+    opacity: 0.999;
     background: var(--bg);
     border-top: 1px solid var(--hairline);
   }
   .map iframe {
     display: block;
     width: 100%;
-    height: 340px;
+    /* Low windows keep room for the laptop above the map. */
+    height: clamp(180px, 37svh, 340px);
     border: 0;
     filter: invert(0.9) hue-rotate(180deg) grayscale(0.7);
   }
@@ -746,6 +776,16 @@ html:has(.site) {
       width: 100%;
       max-width: 560px;
       opacity: 1;
+    }
+    .about {
+      flex-direction: column;
+    }
+    .about > div + div {
+      width: 100%;
+    }
+    .about .strap {
+      height: 72px;
+      margin-top: 0;
     }
     .project-body,
     .resume {

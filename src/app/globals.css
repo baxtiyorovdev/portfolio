@@ -281,7 +281,7 @@
     cursor: pointer;
   }
 
-  /* --- ID card of the profile page --- */
+  /* --- ID card: the home page and the profile page of the admin panel --- */
   .id-card {
     position: relative;
     width: min(300px, 100%);

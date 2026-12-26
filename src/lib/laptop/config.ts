@@ -4,6 +4,7 @@
  */
 export const COLORS = {
   home: "#ff5a4d",
+  about: "#2fdc9a",
   skills: "#4c9dff",
   process: "#a58bff",
   education: "#ff77c0",
@@ -19,7 +20,7 @@ export const HOME_PROJECTS = PROJECT_COLORS.length;
 export const MAX_KEYS = 10;
 export const MAX_CELLS = 6;
 
-export type StopKind = "home" | "project" | "skills" | "process" | "education" | "contact";
+export type StopKind = "home" | "about" | "project" | "skills" | "process" | "education" | "contact";
 
 export type Stop = {
   /** id of the matching <section>. */
